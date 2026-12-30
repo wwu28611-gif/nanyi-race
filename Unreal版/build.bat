@@ -33,9 +33,22 @@ echo   [2/5] 編譯遊戲程式
 call "%UE%\Engine\Build\BatchFiles\Build.bat" NanyiRaceEditor Win64 Development -Project="%PRJ%" -WaitMutex >"%OUT%\compile.log" 2>&1
 if errorlevel 1 (echo COMPILE_FAILED>"%OUT%\status.txt" & echo   編譯失敗，跟 Claude 說一聲 & pause & exit /b 1)
 echo EDITOR>"%OUT%\status.txt"
-echo   [3/5] 匯入校園、車、樹（最久）
+echo   [3/5] 匯入校園和車
+del /q "%OUT%\more.txt" "%OUT%\tries.json" 2>nul
+set "NRSTAGE=mats"
 "%ED%" "%PRJ%" -ExecutePythonScript="%~dp0Tools\race_level.py" -RenderOffscreen -unattended -nopause -nosplash -log -abslog="%OUT%\level.log" >nul 2>&1
+set "NRSTAGE=trees"
+set /a NT=0
+:trees
+set /a NT+=1
+echo         做樹 第 %NT% 輪
+"%ED%" "%PRJ%" -ExecutePythonScript="%~dp0Tools\race_level.py" -RenderOffscreen -unattended -nopause -nosplash -log -abslog="%OUT%\trees.log" >nul 2>&1
+if exist "%OUT%\more.txt" if %NT% LSS 45 goto trees
+echo         把東西擺進校園
+set "NRSTAGE=level"
+"%ED%" "%PRJ%" -ExecutePythonScript="%~dp0Tools\race_level.py" -RenderOffscreen -unattended -nopause -nosplash -log -abslog="%OUT%\place.log" >nul 2>&1
 echo %ERRORLEVEL%>"%OUT%\exit_level.txt"
+if not exist "%~dp0Content\Race\Maps\Race.umap" (echo LEVEL_FAILED>"%OUT%\status.txt" & echo   校園沒有做成，跟 Claude 說一聲 & pause & exit /b 1)
 echo SHOTS>"%OUT%\status.txt"
 echo   [4/5] 拍截圖
 if not exist "%OUT%\shots" mkdir "%OUT%\shots"

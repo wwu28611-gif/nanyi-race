@@ -257,11 +257,17 @@ def trees_build():
     leaf, bark = unreal.load_asset(MA + "/M_T_Leaf"), unreal.load_asset(MA + "/M_T_Bark"); tg = []
     for n in CFG["twigs"]:
         sm = unreal.load_asset(P_ + n); d = dyn(sm); tg.append(d)
-    ML = unreal.MathLibrary; st = {}
+    ML = unreal.MathLibrary; st = {}; more, tf = os.path.join(OUT, "more.txt"), os.path.join(OUT, "tries.json"); tries = json.load(open(tf)) if os.path.exists(tf) else {}; made = 0
+    if os.path.exists(more): os.remove(more)
     for n, L in TW.items():
         dst = ME + "/" + n.replace("SM_T_", "SM_TT_"); src = os.path.join(RAW, "Mesh", n + ".fbx")
         if not L: continue
         if fresh([src, os.path.join(RAW, "twigs.json"), os.path.join(RAW, "leaf.json")], dst): continue
+        with open(more, "w") as f: f.write(n)
+        if made: return   # 一次只做一棵，重開編輯器才會把記憶體還回去
+        made += 1; tries[n] = tries.get(n, 0) + 1
+        with open(tf, "w") as f: json.dump(tries, f)
+        if tries[n] > 2: L = L[::2]
         status("TREE " + n); base = unreal.load_asset(ME + "/" + n); d = dyn(base); mats = [s.get_editor_property("material_interface") for s in base.get_editor_property("static_materials")]
         by = {}
         for q in L: by.setdefault(int(q[8]) % len(tg), []).append(q)
@@ -274,6 +280,7 @@ def trees_build():
         t = eal.duplicate_asset(ME + "/" + n, dst); o = unreal.GeometryScriptCopyMeshToAssetOptions(); sp(o, "replace_materials", True); sp(o, "new_materials", mats); sp(o, "enable_recompute_tangents", True, True)
         GA.copy_mesh_to_static_mesh(d, t, o, unreal.GeometryScriptMeshWriteLOD())
         q = t.get_editor_property("nanite_settings"); sp(q, "enabled", True); sp(q, "preserve_area", True, True); sp(q, "shape_preservation", unreal.NaniteShapePreservation.PRESERVE_AREA, True) if hasattr(unreal, "NaniteShapePreservation") else None; sp(t, "nanite_settings", q); eal.save_asset(dst, False); st[n] = [len(L), [m.get_name() if m else None for m in mats], [round(v) for v in t.get_bounding_box().max.to_tuple()]]; rep["trees"] = st; dump()
+    if os.path.exists(more): os.remove(more)
 def level():
     les = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem); ea = unreal.get_editor_subsystem(unreal.EditorActorSubsystem); sds = unreal.get_engine_subsystem(unreal.SubobjectDataSubsystem); V0 = unreal.Vector; NOC = unreal.CollisionEnabled.NO_COLLISION
     if eal.does_asset_exist(MAP):
@@ -332,9 +339,11 @@ def level():
 def main():
     try: globals()["GROUNDS"] = [tuple(x) for x in json.load(open(os.path.join(RAW, "ground.json")))]
     except Exception as e: err("ground.json", e); globals()["GROUNDS"] = []
+    ST_ = os.environ.get("NRSTAGE", "")
+    if ST_ == "trees": step("TREES", trees_build); return
+    if ST_ == "level": step("LEVEL", level); status("LEVEL_DONE"); dump(); return
     if MODE in ("all", "mesh", "look"): step("TEXTURES", textures)
     if MODE in ("all", "look"): step("M_WORLD", world_mats); step("M_ROAD", road_mats); step("M_GROUND", ground_mats); step("M_PROP", prop_mats); step("TREEMATS", tree_mats)
-    if MODE in ("all", "mesh"): step("MESHES", meshes); step("TREES", trees_build)
-    step("LEVEL", level); status("LEVEL_DONE"); dump()
+    if MODE in ("all", "mesh"): step("MESHES", meshes)
 try: main()
 finally: unreal.SystemLibrary.quit_editor()
