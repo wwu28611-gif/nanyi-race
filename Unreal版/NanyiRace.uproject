@@ -1,0 +1,40 @@
+{
+ "FileVersion": 3,
+ "EngineAssociation": "5.8",
+ "Category": "",
+ "Description": "南藝大嘉年華賽",
+ "Modules": [
+  {
+   "Name": "NanyiRace",
+   "Type": "Runtime",
+   "LoadingPhase": "Default"
+  }
+ ],
+ "Plugins": [
+  {
+   "Name": "PythonScriptPlugin",
+   "Enabled": true,
+   "TargetAllowList": [
+    "Editor"
+   ]
+  },
+  {
+   "Name": "EditorScriptingUtilities",
+   "Enabled": true,
+   "TargetAllowList": [
+    "Editor"
+   ]
+  },
+  {
+   "Name": "GeometryScripting",
+   "Enabled": true
+  },
+  {
+   "Name": "ProceduralVegetationEditor",
+   "Enabled": true,
+   "TargetAllowList": [
+    "Editor"
+   ]
+  }
+ ]
+}

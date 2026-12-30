@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>南藝大校園開車模擬器</title>
+<meta name="claude:search" content="寫實風格的 3D 校園開車。場景照真實地圖、空照圖與照片重建國立臺南藝術大學，自由開車，也能下車走路逛校園，可切換白天、傍晚、晚上。A realistic 3D free-roam driving and walking simulator on a real university campus.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@700;900&display=swap">
+<style>
+:root{--ink:#1d1f1c;--paper:#f3f1ea;--mut:#66685f;--red:#a8352a;--num:"Barlow Condensed","Noto Sans TC",sans-serif;--sb:env(safe-area-inset-bottom,0px);--st:env(safe-area-inset-top,0px);--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}[hidden]{display:none!important}
+html,body{margin:0;height:100%;overflow:hidden;background:#222;color:var(--ink);font:400 16px/1.55 "Noto Sans TC","PingFang TC",sans-serif;user-select:none;-webkit-user-select:none;overscroll-behavior:none}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:manipulation}button:focus-visible{outline:3px solid #e9b949;outline-offset:2px}
+#gl{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body data-s="load">
+<canvas id="gl"></canvas>
+<style>
+#load{position:fixed;inset:0;z-index:9;background:#2c3328;color:var(--paper);display:grid;place-content:center;gap:12px;padding:24px;text-align:center}
+#load b{font:900 34px/1.25 "Noto Serif TC","Songti TC",serif}#load i{display:block;height:3px;background:#4b5445;width:220px;margin:auto}#bar{display:block;height:100%;width:0;background:#d9b76a;transition:width .2s}
+</style>
+<div id="load"><b>南藝大校園<br>開車模擬器</b><i><u id="bar"></u></i><span id="loadT">載入材質</span></div>
+<style>
+#menu{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:flex-end;padding:calc(20px + var(--st)) calc(20px + var(--sr)) calc(20px + var(--sb)) calc(20px + var(--sl));background:linear-gradient(to top,rgba(14,16,12,.82),rgba(14,16,12,.28) 46%,transparent 70%);color:#fff}
+#menu h1{margin:0 0 6px;font:900 clamp(34px,8.6vw,58px)/1.12 "Noto Serif TC","Songti TC",serif}
+#menu p{margin:0 0 16px;max-width:34em;color:#e6e6de}
+.seg{display:flex;border:1px solid currentColor;border-radius:6px;overflow:hidden;max-width:360px}.seg button{flex:1;min-height:44px;font-weight:500}.seg [aria-pressed=true]{background:var(--paper);color:var(--ink)}
+.go{display:block;width:100%;max-width:360px;min-height:54px;margin:12px 0;background:var(--red);color:#fff;font-weight:700;font-size:19px;border-radius:6px}
+#menu small{font-size:13px;line-height:1.45;color:#c9cac0;max-width:44em}
+</style>
+<section id="menu" data-screen="menu" hidden>
+  <h1>南藝大校園<br>開車模擬器</h1>
+  <p>開車繞一圈，看到喜歡的地方就下車走走。</p>
+  <div class="seg" id="mTime" role="group" aria-label="時段"></div>
+  <div class="seg" id="mWho" role="group" aria-label="人物" style="margin-top:10px"></div>
+  <button class="go" id="go" type="button">上車</button>
+  <small>地圖 © OpenStreetMap 貢獻者；地形 Terrain Tiles；材質 ambientCG、Poly Haven；葉片 ez-tree；汽車模型 Car Concept，Eric Chadwick／DGG，CC BY 4.0（有精簡）；人物 Microsoft Rocketbox，MIT。非校方官方作品。</small>
+</section>
+<style>
+#hud{position:fixed;inset:0;pointer-events:none;color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.6)}#hud button{pointer-events:auto;touch-action:none}
+#place{position:absolute;left:calc(18px + var(--sl));top:calc(16px + var(--st));font:700 24px/1.3 "Noto Serif TC","Songti TC",serif;opacity:0;transition:opacity .5s;max-width:52vw}#place.on{opacity:1}
+.tr{position:absolute;right:calc(12px + var(--sr));top:calc(12px + var(--st));display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+#map{width:clamp(100px,27vw,138px);aspect-ratio:1;border-radius:50%;border:2px solid rgba(255,255,255,.9)}
+.tools{display:flex;gap:6px}.tools button{min-width:44px;height:44px;padding:0 9px;border-radius:6px;background:rgba(20,22,18,.5);font-size:14px;font-weight:500}
+.sp{position:absolute;right:calc(20px + var(--sr));bottom:calc(16px + var(--sb));display:flex;align-items:baseline;gap:6px;font-family:var(--num)}#spd{font-size:54px;font-weight:600;line-height:.9;font-variant-numeric:tabular-nums}.sp span{font-size:15px}#gear{font-size:24px;font-weight:600;margin-right:6px}
+#toast{position:absolute;left:50%;top:24%;transform:translateX(-50%);background:rgba(20,22,18,.78);padding:8px 16px;border-radius:6px;opacity:0;transition:opacity .3s;width:max-content;max-width:88vw;text-align:center;text-shadow:none}#toast.on{opacity:1}
+.touch{display:none}#act{position:absolute;right:calc(20px + var(--sr));bottom:calc(84px + var(--sb));min-width:92px;height:52px;padding:0 18px;border-radius:26px;background:var(--paper);color:var(--ink);font-weight:700;font-size:17px;text-shadow:none}
+#stick{position:absolute;left:calc(20px + var(--sl));bottom:calc(26px + var(--sb));width:138px;height:138px;border-radius:50%;border:1.5px solid rgba(255,255,255,.6);background:rgba(20,22,18,.3);pointer-events:auto;touch-action:none;display:none;place-items:center}#nub{width:56px;height:56px;border-radius:50%;background:rgba(255,255,255,.72);pointer-events:none}
+[data-w="1"] #stick,[data-w="2"] #stick{display:grid}[data-w="1"] #steer,[data-w="2"] #steer,[data-w="1"] .pad,[data-w="1"] .sp,[data-w="2"] .drv{display:none}.fly{display:none!important}[data-w="2"] .fly{display:grid!important}.fly [data-k=da]{height:100%!important}[data-w="2"] #act{background:#a8352a;color:#fff}#bDrone.on{background:var(--paper);color:var(--ink);text-shadow:none}
+#cross{display:none;position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-13px;border:2px solid #fff;border-radius:50%;box-shadow:0 0 3px rgba(0,0,0,.7)}#cross::after{content:"";position:absolute;inset:9px;border-radius:50%;background:#c8281e}[data-w="2"] #cross{display:block}
+.keys{position:absolute;left:calc(18px + var(--sl));bottom:14px;margin:0;font-size:13px}
+[data-w="2"] #spd{font-size:42px}[data-w="2"] #gear{font-size:17px}
+@media(pointer:coarse){[data-w="2"] .sp{left:18px!important;right:auto;transform:none!important}#act{bottom:calc(166px + var(--sb));right:calc(14px + var(--sr))}[data-w="1"] #act{bottom:calc(64px + var(--sb));height:62px;min-width:112px;border-radius:31px}.touch{display:block}.keys{display:none}.sp{right:auto;left:50%;transform:translateX(-50%);bottom:calc(168px + var(--sb))}}
+@media(pointer:coarse) and (min-aspect-ratio:1/1){.sp{bottom:calc(14px + var(--sb))}}
+#steer{position:absolute;left:calc(14px + var(--sl));bottom:calc(24px + var(--sb));width:min(44vw,220px);height:112px;pointer-events:auto;touch-action:none;display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#steer i{background:rgba(20,22,18,.34);border:1.5px solid rgba(255,255,255,.6);border-radius:14px;display:grid;place-items:center}#steer svg{width:38px;fill:#fff}
+#steer[data-d=l] i:first-child,#steer[data-d=r] i:last-child,.pad button.on{background:rgba(255,255,255,.5)!important}
+.pad{position:absolute;right:calc(14px + var(--sr));bottom:calc(24px + var(--sb));width:min(42vw,200px);height:128px;display:grid;grid-template-columns:1fr 1fr;gap:7px;align-items:end}.pad button{border-radius:14px;border:1.5px solid rgba(255,255,255,.6);background:rgba(20,22,18,.34);font-weight:700;color:#fff;height:100%}.pad [data-k=dn]{height:78%}
+</style>
+<section id="hud" data-screen="hud pause mark list" hidden>
+  <div id="place"></div>
+  <div class="tr"><canvas id="map" width="260" height="260"></canvas><div class="tools"><button id="bReset" type="button">回路上</button><button id="bCam" type="button">視角</button><button id="bDrone" type="button">空拍</button><button id="bPause" type="button">選單</button></div></div>
+  <div class="sp"><b id="gear">D</b><b id="spd">0</b><span id="unit">km/h</span></div><i id="cross"></i><button id="act" type="button">下車</button><div id="toast" role="status"></div>
+  <p class="keys">方向鍵／WASD 移動　Shift 跑　E 上下車　G 空拍　滑鼠拖曳 看風景　C 視角　R 回路上　P 選單</p>
+  <div class="touch"><div id="stick" aria-label="走路"><i id="nub"></i></div><div id="steer" aria-label="左右轉"><i><svg viewBox="0 0 24 24"><path d="M17 3v18L4 12z"/></svg></i><i><svg viewBox="0 0 24 24"><path d="M7 3v18l13-9z"/></svg></i></div><div class="pad fly"><button data-k="da" type="button">下降</button><button data-k="ua" type="button">上升</button></div><div class="pad drv"><button data-k="dn" type="button">煞車<br>倒車</button><button data-k="up" type="button">油門</button></div></div>
+</section>
+<style>
+.dlg{position:fixed;inset:0;display:grid;place-items:center;padding:16px;background:rgba(14,16,12,.5);overflow:auto}.dlg>div{background:var(--paper);width:min(420px,100%);padding:20px;border-radius:8px}.dlg h2{margin:0 0 6px;font-size:16px;font-weight:700}.dlg .seg{max-width:none;margin-bottom:16px;border-color:#c9c6ba}.dlg .seg [aria-pressed=true]{background:var(--ink);color:#fff}
+#mGo{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px}#mGo button{min-height:44px;padding:0 13px;background:#e3e0d5;border-radius:6px}.dlg .go{max-width:none;margin:0 0 8px}.plain{width:100%;min-height:46px;background:#e3e0d5;border-radius:6px}
+</style>
+<section class="dlg" data-screen="pause" hidden><div><button class="go" id="resume" type="button">繼續開</button><h2>直接到</h2><div id="mGo"></div><h2>時段</h2><div class="seg" id="mTime2" role="group" aria-label="時段"></div><h2>人物</h2><div class="seg" id="mWho2" role="group" aria-label="人物"></div><h2>畫質（手機會燙就選省電）</h2><div class="seg" id="mQ" role="group" aria-label="畫質"></div><button class="plain" id="bMute" type="button"></button></div></section>
+<style>
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}.chips button{min-height:44px;padding:0 13px;background:#e3e0d5;border-radius:6px}.chips [aria-pressed=true]{background:var(--ink);color:#fff}
+#mkText,#lsOut{width:100%;font:inherit;font-size:16px;color:var(--ink);background:#fff;border:1px solid #c9c6ba;border-radius:6px;padding:10px 12px;margin-bottom:12px;user-select:text;-webkit-user-select:text}#lsOut{height:120px}
+#lsBody{list-style:none;margin:8px 0 14px;padding:0;max-height:46vh;overflow:auto}#lsBody li{border-bottom:1px solid #d8d5c9;padding-bottom:4px}.row{display:flex;gap:4px;align-items:center}.pics{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 10px}.pics:empty{display:none}.th{width:72px;height:72px;border-radius:6px;overflow:hidden;background:#ddd9cd;padding:0}.th img{width:100%;height:100%;object-fit:cover;display:block}.thw{position:relative}.thw .x{position:absolute;right:-6px;top:-6px;width:28px;height:28px;border-radius:50%;background:var(--ink);color:#fff;font-size:17px;line-height:1}.add{min-width:58px;min-height:44px;font-size:15px}.st{font-size:14px;color:var(--red);min-height:32px;text-align:left}button:disabled{opacity:.6}#mkPic{margin-bottom:4px;font-weight:500}#mkOff,#lsHint{font-size:15px;color:var(--mut);margin:4px 0 10px}#big{position:fixed;inset:0;z-index:8;background:rgba(10,12,8,.92);display:grid;place-items:center;padding:12px}#big img{max-width:100%;max-height:94vh;object-fit:contain}
+.it{flex:1;text-align:left;min-height:52px;padding:8px 0}.it b,.it span{display:block}.it span{color:var(--mut);font-size:14px;overflow-wrap:anywhere}.del{min-width:52px;min-height:44px;color:var(--red)}
+</style>
+<section class="dlg" data-screen="mark" hidden><div><h2 id="mkName"></h2><div class="chips" id="mkChips"></div><label for="mkText">哪裡不對（可以不寫）</label><input id="mkText" type="text" maxlength="200" autocomplete="off" placeholder="例如：窗戶應該是三排"><div class="pics" id="mkPics"></div><button class="plain" id="mkPic" type="button">附上原本的照片</button><p id="mkOff" hidden>現在連不上儲存空間，照片請直接傳到對話。</p><input id="mkFile" type="file" accept="image/*" multiple hidden><button class="go" id="mkOk" type="button">存起來</button><button class="plain" id="mkNo" type="button">取消</button></div></section>
+<section class="dlg" data-screen="list" hidden><div><h2>錯誤清單</h2><p id="lsEmpty">還沒有標記。準心對準不對的地方，按「標記錯誤」。</p><ul id="lsBody"></ul><p id="lsHint" hidden></p><textarea id="lsOut" readonly hidden aria-label="回報內容"></textarea><button class="go" id="lsNo" type="button">繼續飛</button><button class="plain" id="lsCopy" type="button">複製文字清單</button></div></section>
+<div id="big" hidden><img id="bigI" alt="附上的照片"></div>
+<script src="vendor.js"></script><script src="data.js"></script><script src="rb.js"></script><script src="campus.js"></script><script src="walk.js"></script><script src="trees.js"></script><script src="main.js"></script>
+</body>
+</html>
