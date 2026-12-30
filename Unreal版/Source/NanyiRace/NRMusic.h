@@ -93,8 +93,8 @@ struct FDirector
 		}
 		if (State == Play)
 		{
-			const double Left = Q.HIT - .6 - Pos; double Want = Left / (E > .5 ? E : .5); Want = Want < .975 ? .975 : Want > 1.025 ? 1.025 : Want;
-			Rate += (Want - Rate) * (1 - std::exp(-Dt * .8));
+			const double Left = Q.HIT - 1.4 - Pos; double Want = Left / (E > .5 ? E : .5); Want = Want < .975 ? .975 : Want > 1.025 ? 1.025 : Want;
+			(void)Want; // 速度固定 1，改速度音高會跟著跑
 			if (!bJump && Q.CanJump())
 			{
 				if (Pos < Q.JA - .15 && Pos > Q.JA - .6 && E < Left - 7) { bJump = true; JumpFrom = Q.JA; JumpTo = Q.JB; }
