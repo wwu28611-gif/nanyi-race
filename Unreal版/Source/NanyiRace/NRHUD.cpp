@@ -87,7 +87,7 @@ void ANRHUD::DrawHUD()
 	{
 	case ENRScreen::Menu:
 		DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.42f), 0.f, 0.f, 760.f * U, H);
-		Write(TEXT("南藝大嘉年華賽"), 84.f * U, 120.f * U, 50.f, Paper);
+		Write(TEXT("南藝賽車大賽"), 84.f * U, 120.f * U, 50.f, Paper);
 		DrawRect(Red, 90.f * U, 214.f * U, 120.f * U, 6.f * U);
 		DrawRows(*Pawn, 84.f * U, 270.f * U, 580.f * U);
 		Write(TEXT("↑↓ 選擇　←→ 切換　Enter 確定　滑鼠和手把也可以"), 88.f * U, H - 96.f * U, 13.f, Dim, false, false);

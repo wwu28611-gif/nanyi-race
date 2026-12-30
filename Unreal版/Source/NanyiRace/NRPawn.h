@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Pawn.h"
+#include "NRMusic.h"
 #include "NRPawn.generated.h"
 
 class APlayerController;
@@ -120,6 +121,8 @@ private:
 	void DrawFx(float DeltaSeconds);
 	void DrawCamera(const NRSim::FCar& Car, float DeltaSeconds);
 	void DrawSound(const NRSim::FCar& Car);
+	void ResetMusic();
+	void TickMusic(double Dt);
 	void AddSkid(FNRSkid& Skid, const FVector& Pos, float Alpha);
 	void TickShots(float DeltaSeconds);
 	void TickPerf();
@@ -149,6 +152,9 @@ private:
 
 	NRSim::FSim* Sim = nullptr;
 	FNRHost* Host = nullptr;
+	NRMusic::FDirector Music;
+	bool bMusic = false;
+	int32 MusicWait = 0; // 剛下開始播放的指令，等聲音執行緒跟上
 
 	ENRScreen Screen = ENRScreen::Menu;
 	TArray<FNRRow> Rows;

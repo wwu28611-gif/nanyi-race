@@ -50,9 +50,14 @@ Wt+="\nlet reflY = 0;"
 # 草
 a=next(i for i,l in enumerate(L) if l.startswith('let gC = 4')); b=next(i for i,l in enumerate(L) if l.startswith('/* ---------- 車 ----------'))
 Gr="const GG = .9; let trees, grass, gmask;\n"+'\n'.join(L[a:b])
-head=open('head.js').read()+'\n'+open('fx.js').read(); OBS=open('obs.js').read(); game=open('game.js').read().replace('LAMPS',open('lamps.txt').read()).replace('near_','near_'); PX=open('prox.json').read()
+import json as _j,os as _o
+CUES=_j.dumps({k:_j.load(open(f)) for k,f in(('go','music/cue_go.json'),('yao','music/cue.json')) if _o.path.exists(f)})
+head=open('head.js').read()+'\n'+open('fx.js').read(); OBS=open('obs.js').read(); game=open('game.js').read().replace("'@CUES@'",CUES).replace('LAMPS',open('lamps.txt').read()).replace('near_','near_'); PX=open('prox.json').read()
 E=E.replace('near = new T.DirectionalLight','near_ = new T.DirectionalLight'); import re as _r
 E=_r.sub(r'(?<![\w.])near(?=\.(shadow|userData|target|position))','near_',E).replace('[near, q.nm]','[near_, q.nm]')
 open('site/race.js','w').write("/* 南藝大環校賽 — 地圖 OpenStreetMap；坡度 Terrain Tiles；材質 ambientCG、Poly Haven (CC0)；汽車模型 Car Concept，Eric Chadwick／DGG (CC BY 4.0) */\n(() => {\n'use strict';\n"+E+'\nconst PROX='+PX+';\n'+head+'\n'+G+'\n'+Wt+'\n'+Gr+'\n'+game.replace('/* ---------- 操控 ---------- */',OBS+'\n/* ---------- 操控 ---------- */')+'\n})();\n')
 
-import shutil; shutil.copy('index.html','site/index.html')
+import shutil,os,base64
+for k in('go','yao'):
+    if os.path.exists(f'music/{k}.m4a'): open(f'site/music_{k}.js','w').write('window.MUSIC="%s";'%base64.b64encode(open(f'music/{k}.m4a','rb').read()).decode())
+shutil.copy('index.html','site/index.html')

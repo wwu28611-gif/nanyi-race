@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Components/SynthComponent.h"
+#include "NRMusic.h"
 #include <atomic>
 #include "NRSynth.generated.h"
 
@@ -21,6 +22,18 @@ public:
 	std::atomic<float> SkidHz{ 1300.f };
 	std::atomic<float> BoostVol{ 0.f };
 	std::atomic<float> Master{ 0.6f };
+
+	// 配樂：檔案在 Content/Race/Music，缺檔就安靜略過
+	std::atomic<double> MusicRate{ 1.0 };
+	std::atomic<double> MusicPos{ 0.0 };
+	std::atomic<bool> MusicLooped{ false };
+	std::atomic<bool> MusicMoving{ false };
+	std::atomic<bool> MusicPause{ false };
+	bool LoadMusic(bool bBack, NRMusic::FCue& OutCue);
+	void MusicStart();
+	void MusicJump(double From, double To);
+	void MusicHit();
+	void MusicStop();
 
 	void Thud(float Volume) { Shot(0, Volume, 0.f, 0.27f); }
 	void Drum(float Volume) { Shot(1, Volume, 0.f, 0.85f); Shot(0, Volume * 0.4f, 0.f, 0.27f); }
@@ -49,6 +62,14 @@ private:
 		float Low = 0.f;
 		float Band = 0.f;
 	};
+
+	using FSongData = TSharedPtr<TArray<uint8>, ESPMode::ThreadSafe>;
+	FSongData Songs[2]; // 0 去程、1 回程，只在遊戲執行緒讀寫
+	NRMusic::FCue SongCue[2];
+	bool bSongTried[2] = { false, false };
+	int32 SongNow = 0;
+	FSongData PlayingData; // 只在聲音執行緒使用
+	NRMusic::FPlayer Player;
 
 	void Shot(int32 Kind, float Volume, float Hz, float Seconds);
 	float Noise();

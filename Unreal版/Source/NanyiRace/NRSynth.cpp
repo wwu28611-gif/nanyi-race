@@ -1,5 +1,9 @@
 ﻿#include "NRSynth.h"
 
+#include "HAL/FileManager.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
+
 namespace NRSynthDetail
 {
 	// 狀態變數濾波器：回傳低通，順便更新帶通
@@ -15,9 +19,85 @@ namespace NRSynthDetail
 
 bool UNRSynth::Init(int32& SampleRate)
 {
-	NumChannels = 1;
+	NumChannels = 2;
 	Rate = static_cast<float>(FMath::Max(8000, SampleRate));
 	return true;
+}
+
+bool UNRSynth::LoadMusic(bool bBack, NRMusic::FCue& OutCue)
+{
+	SongNow = bBack ? 1 : 0;
+	if (!bSongTried[SongNow])
+	{
+		bSongTried[SongNow] = true;
+		const FString Folder = FPaths::ProjectContentDir() / TEXT("Race/Music");
+		const FString Name = bBack ? TEXT("yao") : TEXT("go");
+		TArray<uint8> Text;
+		FSongData Data = MakeShared<TArray<uint8>, ESPMode::ThreadSafe>();
+		if (FFileHelper::LoadFileToArray(Text, *(Folder / (TEXT("cue_") + Name + TEXT(".json"))), FILEREAD_Silent)
+			&& FFileHelper::LoadFileToArray(*Data, *(Folder / (Name + TEXT(".raw"))), FILEREAD_Silent))
+		{
+			Text.Add(0);
+			SongCue[SongNow].Parse(reinterpret_cast<const char*>(Text.GetData()));
+			if (SongCue[SongNow].Good())
+			{
+				Songs[SongNow] = Data;
+			}
+		}
+		if (!Songs[SongNow].IsValid())
+		{
+			UE_LOG(LogTemp, Warning, TEXT("NR music missing: %s"), *Name);
+		}
+	}
+	OutCue = Songs[SongNow].IsValid() ? SongCue[SongNow] : NRMusic::FCue();
+	return Songs[SongNow].IsValid();
+}
+
+void UNRSynth::MusicStart()
+{
+	const FSongData Data = Songs[SongNow];
+	if (!Data.IsValid())
+	{
+		return;
+	}
+	const NRMusic::FCue Cue = SongCue[SongNow];
+	MusicRate.store(1.0);
+	SynthCommand([this, Data, Cue]()
+	{
+		PlayingData = Data;
+		Player.Start(reinterpret_cast<const short*>(Data->GetData()), static_cast<long long>(Data->Num() / 4), Cue, static_cast<double>(Rate));
+	});
+}
+
+void UNRSynth::MusicJump(double From, double To)
+{
+	SynthCommand([this, From, To]() { Player.Jump(From, To); });
+}
+
+void UNRSynth::MusicHit()
+{
+	const FSongData Data = Songs[SongNow];
+	if (!Data.IsValid())
+	{
+		return;
+	}
+	const NRMusic::FCue Cue = SongCue[SongNow];
+	SynthCommand([this, Data, Cue]()
+	{
+		if (!Player.Busy()) // 還沒開始放就衝線也要有最後一擊
+		{
+			PlayingData = Data;
+			Player.Data = reinterpret_cast<const short*>(Data->GetData());
+			Player.Frames = static_cast<long long>(Data->Num() / 4);
+			Player.Q = Cue;
+		}
+		Player.Hit(static_cast<double>(Rate));
+	});
+}
+
+void UNRSynth::MusicStop()
+{
+	SynthCommand([this]() { Player.Stop(static_cast<double>(Rate)); });
 }
 
 float UNRSynth::Noise()
@@ -54,7 +134,11 @@ int32 UNRSynth::OnGenerateAudio(float* OutAudio, int32 NumSamples)
 	const float WantBoost = BoostVol.load();
 	const float WantMaster = Master.load();
 
-	for (int32 Index = 0; Index < NumSamples; ++Index)
+	const double SongSpeed = MusicRate.load();
+	const bool bSongPause = MusicPause.load();
+	const int32 NumFrames = NumSamples / 2;
+
+	for (int32 Index = 0; Index < NumFrames; ++Index)
 	{
 		CurHz += (WantHz - CurHz) * Slow;
 		CurCut += (WantCut - CurCut) * Slow;
@@ -118,7 +202,18 @@ int32 UNRSynth::OnGenerateAudio(float* OutAudio, int32 NumSamples)
 				Voice.bOn = false;
 			}
 		}
-		OutAudio[Index] = FMath::Tanh(Out * CurMaster);
+		float SongL = 0.f;
+		float SongR = 0.f;
+		Player.Next(SongSpeed, bSongPause, static_cast<double>(Rate), SongL, SongR);
+		OutAudio[Index * 2] = FMath::Tanh((Out + SongL * 1.05f) * CurMaster);
+		OutAudio[Index * 2 + 1] = FMath::Tanh((Out + SongR * 1.05f) * CurMaster);
 	}
+	const bool bMoving = Player.bPublish && Player.Body.bOn;
+	if (bMoving)
+	{
+		MusicPos.store(Player.Body.Pos);
+		MusicLooped.store(Player.Loops > 0);
+	}
+	MusicMoving.store(bMoving);
 	return NumSamples;
 }

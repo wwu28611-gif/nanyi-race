@@ -550,6 +550,11 @@ void ANRPawn::OnFinished()
 	}
 	Best = Record;
 	ResultWait = 4.2f;
+	if (bMusic)
+	{
+		Synth->MusicHit();
+		Music.State = NRMusic::FDirector::Done;
+	}
 	WriteSave();
 }
 
@@ -557,6 +562,46 @@ void ANRPawn::OnThud(float Volume) { Synth->Thud(Volume); }
 void ANRPawn::OnDrum(float Volume) { Synth->Drum(Volume); }
 void ANRPawn::OnBoost(float Volume) { Synth->Boost(Volume); }
 void ANRPawn::OnBeep(float Hz, float Seconds) { Synth->Beep(Hz, Seconds); }
+
+// ---------- 配樂 ----------
+
+void ANRPawn::ResetMusic()
+{
+	Synth->MusicStop();
+	NRMusic::FCue Cue;
+	bMusic = Synth->LoadMusic(bBackDir, Cue);
+	Music.Q = Cue;
+	Music.Build(Sim->T.VT, NRSim::FTrack::START, NRSim::FTrack::FIN);
+	Music.Reset(bBackDir ? BestBack : BestGo);
+	MusicWait = 0;
+}
+
+void ANRPawn::TickMusic(double Dt)
+{
+	if (!bMusic || Sim->Phase != NRSim::PhRace)
+	{
+		return;
+	}
+	if (MusicWait > 0)
+	{
+		--MusicWait;
+	}
+	else if (Synth->MusicMoving.load())
+	{
+		Music.Sync(Synth->MusicPos.load(), Synth->MusicLooped.load());
+	}
+	const bool bWasJump = Music.bJump;
+	if (Music.Tick(Sim->E[0].S, Sim->RaceT, Dt))
+	{
+		Synth->MusicStart();
+		MusicWait = 12;
+	}
+	Synth->MusicRate.store(Music.Rate);
+	if (Music.bJump && !bWasJump)
+	{
+		Synth->MusicJump(Music.JumpFrom, Music.JumpTo);
+	}
+}
 
 // ---------- 選單 ----------
 
@@ -671,6 +716,7 @@ void ANRPawn::LoadDirection(bool bBack)
 
 void ANRPawn::StartRace()
 {
+	ResetMusic();
 	Sim->StartRace(bSolo, Diff);
 	Accum = 0.0;
 	bCameraCut = true;
@@ -690,6 +736,8 @@ void ANRPawn::StartRace()
 
 void ANRPawn::GoHome()
 {
+	Synth->MusicStop();
+	bMusic = false;
 	Sim->Home();
 	for (bool& bSnap : bCarSnap)
 	{
@@ -910,6 +958,10 @@ void ANRPawn::Tick(float DeltaSeconds)
 			}
 			Sim->Step(StepTime);
 			Accum -= StepTime;
+		}
+		if (Screen == ENRScreen::Race)
+		{
+			TickMusic(Delta);
 		}
 		if (Sim->Phase == NRSim::PhDone && Screen == ENRScreen::Race)
 		{
@@ -1291,8 +1343,10 @@ void ANRPawn::DrawSound(const NRSim::FCar& Car)
 	Synth->Master.store(bMute ? 0.f : 0.6f);
 	Synth->EngineHz.store(static_cast<float>(46.0 + Rev * 74.0 + Gear * 7 + (Car.Nt > 0.0 ? 12.0 : 0.0)));
 	Synth->EngineCut.store(static_cast<float>(320.0 + Rev * 1200.0 + Throttle * 420.0));
-	Synth->EngineVol.store(bOn ? static_cast<float>(0.075 + Throttle * 0.06) : 0.f);
-	Synth->WindVol.store(bOn ? static_cast<float>(V / 60.0 * 0.28) : 0.f);
+	Synth->MusicPause.store(Screen == ENRScreen::Pause);
+	const double Duck = bMusic && Music.IsOn() ? 0.62 : 1.0; // 有配樂時引擎和風聲小一點
+	Synth->EngineVol.store(bOn ? static_cast<float>((0.075 + Throttle * 0.06) * Duck) : 0.f);
+	Synth->WindVol.store(bOn ? static_cast<float>(V / 60.0 * 0.28 * Duck) : 0.f);
 	Synth->SkidVol.store(bOn ? static_cast<float>(Skid * 0.36) : 0.f);
 	Synth->SkidHz.store(static_cast<float>(1250.0 + V * 12.0 + FMath::Abs(Car.Be) * 300.0));
 	Synth->BoostVol.store(!bOn ? 0.f : Car.Nt > 0.0 ? 0.3f : Car.Mini > 0.0 ? 0.16f : 0.f);

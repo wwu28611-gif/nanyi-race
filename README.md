@@ -1,4 +1,4 @@
-# 南藝大嘉年華賽
+# 南藝賽車大賽
 
 以國立臺南藝術大學校園做的賽車遊戲，非校方官方作品。
 
@@ -12,3 +12,5 @@
 Unreal 版的模型和貼圖（約 440 MB）太大，沒有放進來，在電腦的 `D:\UE5Projects\NanyiRace\RawAssets`。
 
 素材來源：地圖 © OpenStreetMap 貢獻者；地形 Terrain Tiles；材質 ambientCG、Poly Haven；葉片 ez-tree；汽車模型 Car Concept，Eric Chadwick／DGG，CC BY 4.0（有精簡）。
+
+配樂（去程韋瓦第《夏》第三樂章、回程《瑤族舞曲》）是別人的演奏錄音，沒有放進來。

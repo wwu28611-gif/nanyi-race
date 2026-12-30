@@ -2,7 +2,7 @@
  "FileVersion": 3,
  "EngineAssociation": "5.8",
  "Category": "",
- "Description": "南藝大嘉年華賽",
+ "Description": "南藝賽車大賽",
  "Modules": [
   {
    "Name": "NanyiRace",
