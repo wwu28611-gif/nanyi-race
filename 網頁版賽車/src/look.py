@@ -1,0 +1,58 @@
+# 光影強化：接在 fast.patch 後面。單獨重做：python3 look.py 舊race.js 新race.js
+import os,sys
+H=os.path.dirname(os.path.abspath(__file__))
+def patch(s):
+    def r(a,b,n=1):
+        nonlocal s
+        assert s.count(a)==n,(a[:90],s.count(a)); s=s.replace(a,b)
+    J=open(H+'/look.js').read()
+    r("/* ---------- 賽道設施 ---------- */",J+"/* ---------- 賽道設施 ---------- */")
+    # 大氣：順便把距離寫進透明色版（框架只留 0～1，所以存倒數），後面的動態模糊就不必讀深度（原本讀寫同一張深度圖，精緻／極致畫質會整道被丟掉）
+    r(" o=vec4(c,i.a);}`, { attributes: 1, uniforms: atmU })"," o=vec4(c,1./(1.+(sky?3000.:min(L,2900.))));}`, { attributes: 1, uniforms: atmU })")
+    r("if (q.bloom) { comp.addPass(new PP.EffectPass(cam, new AtmoEffect));","if (q.bloom) { if (q.ao) comp.addPass(new PP.EffectPass(cam, new PassEffect)); comp.addPass(new PP.EffectPass(cam, new AtmoEffect));")
+    r("class SharpEffect extends EffB","class PassEffect extends EffB { constructor() { super('Pass', 'void mainImage(const in vec4 i,const in vec2 uv,out vec4 o){o=i;}') } }\nclass SharpEffect extends EffB")
+    # 動態模糊：每一點照自己在畫面上的移動量拉，車子保持清楚
+    a=s.index("class RadialEffect extends"); b=s.index("\n",a)
+    s=s[:a]+"""class RadialEffect extends Object.getPrototypeOf(PP.VignetteEffect) { constructor() { const N = q.ao ? 12 : 7; super('Radial', `uniform float amt,ln,tt,mK;uniform vec2 ctr;uniform mat4 iVP,pVP;uniform vec3 cP;uniform vec4 mC[4];float h1(float n){return fract(sin(n*91.7)*4375.5);}
+void mainImage(const in vec4 i,const in vec2 uv,out vec4 o){vec2 d=uv-ctr;float r=length(d*vec2(aspect>1.?1.:aspect,aspect>1.?1./aspect:1.)*1.6);float k=amt*.55*smoothstep(.22,1.1,r);vec3 c=clamp(i.rgb,0.,60.);vec2 v=-d*k;float L=1./max(i.a,1e-4)-1.;
+ if(mK>.001){vec4 w=iVP*vec4(uv*2.-1.,1.,1.);vec3 P=cP+normalize(w.xyz/w.w-cP)*min(L,1500.);bool car=false;for(int n=0;n<4;n++){vec3 e=P-mC[n].xyz;if(dot(e,e)<9.){float S=sin(mC[n].w),C=cos(mC[n].w);if(abs(e.x*C-e.z*S)<1.25&&abs(e.x*S+e.z*C)<2.75&&e.y>.13)car=true;}}
+  vec4 z=pVP*vec4(P,1.);if(car)v=vec2(0.);else{vec2 m=(uv-(z.xy/max(z.w,.05)*.5+.5))*mK;float l=length(m);v+=m*min(1.,.05/max(l,1e-5));}}
+ if(dot(v,v)>1e-7){float j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5,w=1.;for(int n=0;n<@N;n++){float t=(float(n)+.5+j)/float(@N)-.5;vec4 e=texture2D(inputBuffer,clamp(uv+v*t,vec2(.001),vec2(.999)));float g=step(min(L*.7,L-1.2),1./max(e.a,1e-4)-1.);c+=clamp(e.rgb,0.,10.)*g;w+=g;}c/=w;}
+ if(ln>.01){float a=atan(d.y,d.x)*34.;float id=floor(a);float s=h1(id+floor(tt*17.)*7.);float f=smoothstep(.5,.0,abs(fract(a)-.5))*step(.80,s)*smoothstep(.38,1.,r)*ln;c+=f*vec3(.55,.75,1.)*.5;}o=vec4(c,1.);}`.replace(/@N/g, N), { uniforms: new Map([...blurU, ['mK', mbU.k], ['iVP', atmU.get('iVP')], ['pVP', mbU.p], ['cP', atmU.get('cP')], ['mC', mbU.c]]) }) } }"""+s[b:]
+    r("stepCube(cubeI === 0 && !cubeU.once ? (cubeU.once = 1) : 0); gradeU.get('ex').value = expo * autoE; comp.render(dt) }","stepCube(cubeI === 0 && !cubeU.once ? (cubeU.once = 1) : 0); gradeU.get('ex').value = expo * autoE; lookPre(dt); gdU.t.value = clock % 97; comp.render(dt); lookPost() }")
+    # 調色：各時段各自的暗部／亮部色調、綠色偏橄欖、底片顆粒
+    r("{ uniforms: gradeU }","{ uniforms: new Map([...gradeU, ['gA', gdU.a], ['gB', gdU.b], ['gV', gdU.v], ['gT', gdU.t]]) }")
+    r("'uniform float sat,ex;vec3 rrt","'uniform float sat,ex,gT;uniform vec3 gA,gB;uniform vec2 gV;vec3 rrt")
+    r("c=mix(vec3(l),c,1.+.30*(1.-(mx-mn)));vec3 s=c*c*(3.-2.*c);c=mix(c,s,.12);c+=vec3(-.012,.002,.018)*(1.-smoothstep(0.,.35,l))+vec3(.022,.010,-.018)*smoothstep(.45,1.,l);}",
+      "c=mix(vec3(l),c,(1.+.22*(1.-(mx-mn)))*gV.x);float gd=max(0.,c.g-max(c.r,c.b));c+=vec3(.55,-.22,.06)*gd*gV.y;vec3 s=c*c*(3.-2.*c);c=mix(c,s,.24);c+=gA*(1.-smoothstep(0.,.38,l))+gB*smoothstep(.35,1.,l);float gn=fract(sin(dot(floor(gl_FragCoord.xy)+gT*61.,vec2(12.9898,78.233)))*43758.5453)-.5;c+=gn*.012*smoothstep(0.,.12,l)*(1.-l*.6);}")
+    r("lfU.k.value = (1 - n * .85) * (rn ? .25 : 1);","lfU.k.value = (1 - n * .85) * (rn ? .25 : 1); lookGrade();")
+    # 樹葉透光（次表面散射的簡化版）：逆光時葉子透出黃綠色
+    r("clearcoatSpecularIndirect*=sO;\n","clearcoatSpecularIndirect*=sO;\n")
+    r(" vec3 aR=reflect(-aV,aN);float so=","${k === 1 && !LITE ? `\n#if NUM_DIR_LIGHTS > 0\n{vec3 sL=directionalLights[0].direction,vV=normalize(vViewPosition);float bk=pow(clamp(dot(-vV,sL),0.,1.),3.),wr=clamp(-dot(normal,sL)*.6+.4,0.,1.);reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(1.12,1.1,.5)*directionalLights[0].color*(bk*.27+wr*.045)*smoothstep(.25,.95,A);}\n#endif\n` : ''} vec3 aR=reflect(-aV,aN);float so=")
+    # 水窪邊緣不再是一刀切
+    r("pud=wet*smoothstep(.60,.70,pn)*kw;","pn+=(n4-.5)*.07+(ns(p*4.7)-.5)*.05+(ns(p*13.)-.5)*.02;pud=wet*smoothstep(.57,.76,pn)*kw;")
+    # 車燈
+    r("lh.map(pos).forEach(p => add(p, 0xfff2da, 1, 1, .1));","const hg = LITE ? (lh.map(pos).forEach(p => add(p, 0xfff2da, 1, 1, .1)), null) : lh.map(pos).map(p => { const s = new T.Sprite(new T.SpriteMaterial({ map: glareT, color: 0xfff0d4, blending: T.AdditiveBlending, transparent: true, depthWrite: false, fog: false })); s.position.copy(p).add(V(0, .01, .22)); tilt.add(s); return s }); let beam = null; if (beamM) { beam = new T.Mesh(beamG(lh.map(pos)), beamM); beam.renderOrder = 6; beam.visible = false; tilt.add(beam) }")
+    r("return { g, tilt, root, root0, wheels, tail, head, glow,","return { g, tilt, root, root0, hg, beam, wheels, tail, head, glow,")
+    r("c.glow.forEach(s => s.visible = n > .3);","c.glow.forEach(s => s.visible = n > .3); lookCar(e, c, n);")
+    r("map: softT, color: col,","map: LITE ? softT : glareT, color: col,")
+    # 車漆
+    r("clearcoat: 1, clearcoatRoughness: .025, envMapIntensity: 1.5, ...A });","clearcoat: 1, clearcoatRoughness: .025, envMapIntensity: 1.5, ...A }), player && !LITE && (b.onBeforeCompile = coat);")
+    r("clearcoat: .9, clearcoatRoughness: .06, ...A });","clearcoat: .9, clearcoatRoughness: .06, ...A }), player && !LITE && (b.onBeforeCompile = coat);")
+    # 粒子：雨天輪胎甩出水花尾巴，乾地壓到路邊揚塵
+    r("const PN = 340,","const PN = LITE ? 340 : 640,")
+    r("Math.random() < dt * v * 1.15)","Math.random() < dt * v * (LITE ? 1.15 : 2.6))")
+    r(".4 + v * .008, .4 + Math.random() * .3, .07 + v * .0032) } }",".4 + v * .008, .4 + Math.random() * .3, .07 + v * .0032) } else if (!LITE && v > 14 && !e.air && Math.abs(e.o || 0) > TW[e.seg] - 1.9 && Math.random() < dt * v * .8) { const sd = Math.sign(e.o); puff(e.x - s * 1.5 - k * .85 * sd, e.y + .1, e.z - k * 1.5 + s * .85 * sd, e.vx * .3, .5 + Math.random() * .8, e.vz * .3, .5, .7 + Math.random() * .5, .16) } }")
+    # 柔影：離遮擋物越遠邊緣越糊（只有精緻／極致）
+    r("{ const c = T.ShaderChunk; let s = c.lights_fragment_begin; const a = s.indexOf('directionalLight =","""if (q.ao) { const c = T.ShaderChunk, k = 'shadowCoord.z += shadowBias;'; if (c.shadowmap_pars_fragment.split(k).length < 2) throw new Error('柔影'); const i = c.shadowmap_pars_fragment.indexOf('float getShadow('), h = c.shadowmap_pars_fragment.slice(0, i), t = c.shadowmap_pars_fragment.slice(i); c.shadowmap_pars_fragment = h + t.replace(k, k + `
+ if ( shadowRadius > 1.9 ) { vec3 sx = dFdx( shadowCoord.xyz ), sy = dFdy( shadowCoord.xyz ); if ( shadowCoord.x < .004 || shadowCoord.x > .996 || shadowCoord.y < .004 || shadowCoord.y > .996 || shadowCoord.z > 1. ) return 1.;
+  float dt = sx.x * sy.y - sx.y * sy.x; vec2 gz = abs( dt ) < 1e-14 ? vec2( 0. ) : vec2( sy.y * sx.z - sx.y * sy.z, sx.x * sy.z - sy.x * sx.z ) / dt; gz = clamp( gz, -.7, .7 );
+  float ph = 6.2831853 * fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( .06711056, .00583715 ) ) ) ), bz = 0., bn = 0.;
+  for ( int n = 0; n < 7; n ++ ) { float a = float( n ) * 2.399963 + ph; vec2 o = vec2( cos( a ), sin( a ) ) * sqrt( ( float( n ) + .5 ) / 7. ) * .0085; float z = unpackRGBAToDepth( texture2D( shadowMap, shadowCoord.xy + o ) ), q = shadowCoord.z + dot( gz, o ) - .0004; if ( z < q ) { bz += q - z; bn += 1.; } }
+  if ( bn < .5 ) return 1.; float w = clamp( bz / bn * .20, 1.1 / shadowMapSize.x, .0085 ), s = 0.;
+  for ( int n = 0; n < 14; n ++ ) { float a = float( n ) * 2.399963 + ph; vec2 o = vec2( cos( a ), sin( a ) ) * sqrt( ( float( n ) + .5 ) / 14. ) * w; s += texture2DCompare( shadowMap, shadowCoord.xy + o, shadowCoord.z + dot( gz, o ) ); }
+  return mix( 1., s / 14., shadowIntensity ); }
+` ) }
+{ const c = T.ShaderChunk; let s = c.lights_fragment_begin; const a = s.indexOf('directionalLight =""")
+    return s
+if __name__=='__main__': open(sys.argv[2],'w').write(patch(open(sys.argv[1]).read()))
