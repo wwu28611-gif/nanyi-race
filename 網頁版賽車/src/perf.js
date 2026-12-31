@@ -1,0 +1,21 @@
+/* ---------- 手機平板：防黑屏、省記憶體 ---------- */
+/* 顯示晶片記憶體不夠、或切出去太久，系統會把畫面整個收走，不處理就永遠是黑的。
+   這裡接住：說一聲、必要時降一級畫質、重新載入，比賽接回原來的位置 */
+const GUARD = (() => {
+  const G = { lost: false, bad: 0, next: 1.2, step: 0 }, cv = $('gl'), ss = { get(k) { try { return JSON.parse(sessionStorage.getItem(k)) } catch { return null } }, set(k, v) { try { sessionStorage.setItem(k, JSON.stringify(v)) } catch { } } }; let shown = performance.now(); const live = v => { if (touch) store.set('live', v ? qk : 0) };
+  live(!document.hidden); document.addEventListener('visibilitychange', () => { live(!document.hidden && !G.lost); if (!document.hidden) shown = performance.now() }); addEventListener('pagehide', () => live(0));
+  const box = (m, b) => { let d = $('glx'); if (!d) { d = document.createElement('div'); d.id = 'glx'; d.setAttribute('role', 'alert'); d.style.cssText = 'position:fixed;inset:0;z-index:99;display:grid;place-content:center;gap:16px;justify-items:center;padding:24px;background:#16181a;color:#fff;font:500 17px/1.7 "Noto Sans TC",sans-serif;text-align:center'; document.body.append(d) } d.replaceChildren(Object.assign(document.createElement('p'), { textContent: m, style: 'margin:0;max-width:20em' })); if (b) { const x = Object.assign(document.createElement('button'), { type: 'button', textContent: '重新載入', className: 'go' }); x.style.padding = '0 28px'; x.onclick = () => location.reload(); d.append(x) } };
+  /* why：lost 被系統收走、black 畫面一直全黑 */
+  G.fail = (why, down) => { if (G.lost) return; G.lost = true; live(0); const L = (ss.get('ny-lost') || []).filter(t => Date.now() - t < 240000); L.push(Date.now()); ss.set('ny-lost', L); if (down || L.length > 1) lower(qk);
+    if (run && !NET.live && (phase === 'race' || phase === 'count')) ss.set('ny-back', { t: Date.now(), rev: REV, mode, raceT, e: ents.map(e => [e.s, e.o || 0, e.on ? 1 : 0]) }); if (NET.on) NET.leave(); if (AC) AC.suspend();
+    if (L.length > 3) return box('這支裝置的顯示記憶體一直不夠用。關掉其他分頁和 App，再按重新載入。', true); box(why === 'gone' ? '系統把畫面收走了，正在接回來…' : '顯示記憶體不夠，正在用省一點的畫質接回來…'); const go = () => setTimeout(() => location.reload(), 700); document.hidden ? document.addEventListener('visibilitychange', go, { once: true }) : go() };
+  cv.addEventListener('webglcontextlost', e => { e.preventDefault(); const away = document.hidden || performance.now() - shown < 4000; G.fail(away ? 'gone' : 'lost', !away) });
+  /* 開場、之後每隔一陣子看一眼：整條橫線都是純黑，連三次就當作壞了 */
+  G.look = dt => { if (!touch || G.lost || document.hidden || photo.busy || (G.next -= dt) > 0) return; const g = renderer.getContext(), w = g.drawingBufferWidth, h = g.drawingBufferHeight, p = G.px?.length === w * 4 ? G.px : G.px = new Uint8Array(w * 4); renderer.setRenderTarget(null); let s = 0; for (const y of [.3, .75]) { g.readPixels(0, h * y | 0, w, 1, g.RGBA, g.UNSIGNED_BYTE, p); for (let i = 0; i < p.length; i += 4) s = Math.max(s, p[i], p[i + 1], p[i + 2]) } if (s < 2) { G.next = .6; if (++G.bad > 2) G.fail('black', true) } else { G.bad = 0; G.next = [2, 5, 10][G.step++] || 20 } };
+  /* 接回比賽 */
+  G.back = () => { const b = ss.get('ny-back'); ss.set('ny-back', null); if (!b || Date.now() - b.t > 180000 || b.rev !== REV) return false; startRace(b.mode); ents.forEach((e, i) => { const v = b.e[i]; if (!v || !v[2]) return; e.put(clamp(v[0], 0, FIN - 4), clamp(v[1], -3, 3)); e.s = e.seg; e.prog = e.seg - START }); raceT = b.raceT; camI = true; return true };
+  G.oom = () => { const g = renderer.getContext(); for (let i = 0, e; i < 8 && (e = g.getError()); i++) if (e === g.OUT_OF_MEMORY) return G.fail('lost', true) };
+  return G })();
+/* 每十公尺一段，事先算好從那段路上看得到哪些校舍和地面，看不到的整片不畫 */
+let PVS = null, pvsL = null, pvsK = -1; function pvsInit(b64) { if (!b64) return; const gs = []; scene.traverse(m => { if (m.isMesh && !m.isInstancedMesh && (m.userData.g || m.userData.v)) gs.push(m) }); pvsL = [...campus.children, ...gs]; const s = atob(b64), n = Math.ceil(pvsL.length / 8); if (s.length !== n * Math.ceil(TN / 10)) { pvsL = null; return } PVS = { s, n } }
+function pvsTick() { if (!PVS) return; const c = cam.position, p = near(c.x, c.z); let k = -2; if (!photo.busy && Math.abs(p.o) < TW[p.i] + 1.5 && c.y - hAt(c.x, c.z) < 6.5) k = (REV ? TN - 1 - p.i : p.i) / 10 | 0; if (k === pvsK) return; pvsK = k; for (let i = 0; i < pvsL.length; i++) pvsL[i].visible = k < 0 || (PVS.s.charCodeAt(k * PVS.n + (i >> 3)) >> (i & 7) & 1) === 1 }
