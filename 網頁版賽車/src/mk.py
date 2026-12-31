@@ -62,4 +62,5 @@ open('site/race.js','w').write(fast.patch(perf.patch("/* 南藝大環校賽 — 
 import shutil,os,base64
 for k in('go','yao'):
     if os.path.exists(f'music/{k}.m4a'): open(f'site/music_{k}.js','w').write('window.MUSIC="%s";'%base64.b64encode(open(f'music/{k}.m4a','rb').read()).decode())
+open('site/music_oiia.js','w').write('window.OUTROB="%s";'%base64.b64encode(open('music/oiia.m4a','rb').read()).decode())
 man.build('site')
