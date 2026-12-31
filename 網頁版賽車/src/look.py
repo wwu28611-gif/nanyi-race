@@ -16,7 +16,7 @@ def patch(s):
     s=s[:a]+"""class RadialEffect extends Object.getPrototypeOf(PP.VignetteEffect) { constructor() { const N = q.ao ? 12 : 7; super('Radial', `uniform float amt,ln,tt,mK;uniform vec2 ctr;uniform mat4 iVP,pVP;uniform vec3 cP;uniform vec4 mC[4];float h1(float n){return fract(sin(n*91.7)*4375.5);}
 void mainImage(const in vec4 i,const in vec2 uv,out vec4 o){vec2 d=uv-ctr;float r=length(d*vec2(aspect>1.?1.:aspect,aspect>1.?1./aspect:1.)*1.6);float k=amt*.55*smoothstep(.22,1.1,r);vec3 c=clamp(i.rgb,0.,60.);vec2 v=-d*k;float L=1./max(i.a,1e-4)-1.;
  if(mK>.001){vec4 w=iVP*vec4(uv*2.-1.,1.,1.);vec3 P=cP+normalize(w.xyz/w.w-cP)*min(L,1500.);bool car=false;for(int n=0;n<4;n++){vec3 e=P-mC[n].xyz;if(dot(e,e)<9.){float S=sin(mC[n].w),C=cos(mC[n].w);if(abs(e.x*C-e.z*S)<1.25&&abs(e.x*S+e.z*C)<2.75&&e.y>.13)car=true;}}
-  vec4 z=pVP*vec4(P,1.);if(car)v=vec2(0.);else{vec2 m=(uv-(z.xy/max(z.w,.05)*.5+.5))*mK;float l=length(m);v+=m*min(1.,.05/max(l,1e-5));}}
+  vec4 z=pVP*vec4(P,1.);if(car)v=vec2(0.);else{vec2 m=(uv-(z.xy/max(z.w,.05)*.5+.5))*mK;float l=length(m);v+=m*min(1.,.036/max(l,1e-5));}}
  if(dot(v,v)>1e-7){float j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5,w=1.;for(int n=0;n<@N;n++){float t=(float(n)+.5+j)/float(@N)-.5;vec4 e=texture2D(inputBuffer,clamp(uv+v*t,vec2(.001),vec2(.999)));float g=step(min(L*.86,L-.5),1./max(e.a,1e-4)-1.);c+=clamp(e.rgb,0.,10.)*g;w+=g;}c/=w;}
  if(ln>.01){float a=atan(d.y,d.x)*34.;float id=floor(a);float s=h1(id+floor(tt*17.)*7.);float f=smoothstep(.5,.0,abs(fract(a)-.5))*step(.80,s)*smoothstep(.38,1.,r)*ln;c+=f*vec3(.55,.75,1.)*.5;}o=vec4(c,1.);}`.replace(/@N/g, N), { uniforms: new Map([...blurU, ['mK', mbU.k], ['iVP', atmU.get('iVP')], ['pVP', mbU.p], ['cP', atmU.get('cP')], ['mC', mbU.c]]) }) } }"""+s[b:]
     r("stepCube(cubeI === 0 && !cubeU.once ? (cubeU.once = 1) : 0); gradeU.get('ex').value = expo * autoE; comp.render(dt) }","stepCube(cubeI === 0 && !cubeU.once ? (cubeU.once = 1) : 0); gradeU.get('ex').value = expo * autoE; lookPre(dt); gdU.t.value = clock % 97; comp.render(dt); lookPost() }")
@@ -59,14 +59,14 @@ void mainImage(const in vec4 i,const in vec2 uv,out vec4 o){vec2 d=uv-ctr;float 
     r("const dir = V(...c.dir).normalize();","const dir = V(...c.dir).normalize(); if (c.low) { let sx = 0, sz = 0; for (let i = START; i < FIN; i++) { sx += Math.sin(TH[i]); sz += Math.cos(TH[i]) } const l = Math.hypot(sx, sz) || 1, a = Math.atan2(sx / l, sz / l) + .30, y = .25; dir.set(Math.sin(a) * Math.sqrt(1 - y * y), y, Math.cos(a) * Math.sqrt(1 - y * y)) }")
     r("[[.52, .47, .50], [2.0, 1.05, .46], .0019, .85]","[[.40, .39, .47], [1.55, .80, .34], .0021, .72]")
     # 除了紅、橘，其他顏色都收一點，讓紅車當主角
-    r("float gd=max(0.,c.g-max(c.r,c.b));","{float wm=smoothstep(.04,.30,c.r-c.g),ll=dot(c,vec3(.2126,.7152,.0722));c=mix(vec3(ll),c,mix(gC,1.04,wm));}float gd=max(0.,c.g-max(c.r,c.b));")
+    r("float gd=max(0.,c.g-max(c.r,c.b));","{float wm=smoothstep(.15,.40,c.r-c.g),ll=dot(c,vec3(.2126,.7152,.0722));c=mix(vec3(ll),c,mix(gC,1.04,wm));}float gd=max(0.,c.g-max(c.r,c.b));")
     r("uniform float sat,ex,gT;","uniform float sat,ex,gT,gC;")
     r("['gT', gdU.t]]","['gT', gdU.t], ['gC', gdU.c]]")
     # 路面：補丁、裂縫邊、落葉、亮度不均，粗糙度降低才接得到逆光
     r("krg=mix(krg,.035,pud);b*=1.-.55*pud;","""krg=mix(krg,.035,pud);b*=1.-.55*pud;
     {float fl=smoothstep(70.,22.,fd);krg-=(1.-wet)*(.20+.16*n2+.10*(n4-.5)+.10*smoothstep(.55,.75,ns(p*.6)));
      float ci=floor(k.x/13.),h0=fract(sin(ci*91.7)*4375.5),h1=fract(sin(ci*47.3)*2731.3);if(h0>.45){vec2 pc=vec2(fract(k.x/13.)*13.-6.5,k.y-(h1-.5)*hw*1.1),ph=vec2(1.6+h1*3.2,.7+h0*.8);vec2 pd=abs(pc+vec2(ns(p*1.9)-.5,ns(p*2.3+9.)-.5)*.10)-ph;float pe=max(pd.x,pd.y),pi=smoothstep(.03+aa,-.03,pe);b*=mix(1.,.74+.10*n4,pi*(1.-kb));b*=1.-.45*smoothstep(.05+aa,.0,abs(pe))*(1.-kb);krg+=pi*.07*(1.-wet);}
-     float ed=smoothstep(3.4,.3,hw-ao)*.75+.10*smoothstep(.55,.8,ns(p*.23+3.));if(fl>0.){for(int q=0;q<2;q++){vec2 lp=p*(q==0?5.2:8.1)+float(q)*31.,li=floor(lp);vec3 lh=fract(sin(vec3(dot(li,vec2(127.1,311.7)),dot(li,vec2(269.5,183.3)),dot(li,vec2(419.2,371.9))))*43758.5453);if(lh.z<ed*.5){vec2 lf2=fract(lp)-.5-(lh.xy-.5)*.4;float la=lh.x*6.283;lf2=mat2(cos(la),-sin(la),sin(la),cos(la))*lf2;float ld=length(lf2*vec2(1.,2.1+lh.y));float lm=smoothstep(.30,.24,ld)*fl;vec3 lc=mix(vec3(.23,.12,.035),mix(vec3(.30,.20,.05),vec3(.13,.07,.03),lh.y),step(.45,lh.x));b=mix(b,lc*(.8+.5*lh.y),lm*.9);krg=mix(krg,.7,lm);}}}}""")
+     float ed=smoothstep(3.4,.3,hw-ao)*.75+.10*smoothstep(.55,.8,ns(p*.23+3.));if(fl>0.){for(int q=0;q<${q.ao ? 2 : 1};q++){vec2 lp=p*(q==0?5.2:8.1)+float(q)*31.,li=floor(lp);vec3 lh=fract(sin(vec3(dot(li,vec2(127.1,311.7)),dot(li,vec2(269.5,183.3)),dot(li,vec2(419.2,371.9))))*43758.5453);if(lh.z<ed*.5){vec2 lf2=fract(lp)-.5-(lh.xy-.5)*.4;float la=lh.x*6.283;lf2=mat2(cos(la),-sin(la),sin(la),cos(la))*lf2;float ld=length(lf2*vec2(1.,2.1+lh.y));float lm=smoothstep(.30,.24,ld)*fl;vec3 lc=mix(vec3(.23,.12,.035),mix(vec3(.30,.20,.05),vec3(.13,.07,.03),lh.y),step(.45,lh.x));b=mix(b,lc*(.8+.5*lh.y),lm*.9);krg=mix(krg,.7,lm);}}}}""")
     r("nm=mix(nm,an,max(rd,gm));","nm=mix(nm,an,max(rd,gm));nm.xy*=1.+rd*.7;nm.xy+=rd*(1.-wet)*(vec2(ns(p*.8),ns(p*.8+40.))-.5)*.10;")
     r("for(int n=0;n<14;n++){float t=(float(n)+j)/14.*.94;","for(int n=0;n<${q.ao ? 26 : 14};n++){float t=(float(n)+j)/${q.ao ? '26.' : '14.'}*.94;")
     r("f.position.set(x, .36, -2.2); f.visible = false;","f.position.set(x, .36, -2.2); if (!LITE) { const s = new T.Sprite(nozM); s.scale.set(.62, .62, 1); s.position.z = -.10; f.add(s) } f.visible = false;")
@@ -74,5 +74,32 @@ void mainImage(const in vec4 i,const in vec2 uv,out vec4 o){vec2 d=uv-ctr;float 
     r("flG = new T.CylinderGeometry(.13, .01, 1.9, 12, 6, true).rotateX(Math.PI / 2).translate(0, 0, -.95)","flG = !LITE ? flameG() : new T.CylinderGeometry(.13, .01, 1.9, 12, 6, true).rotateX(Math.PI / 2).translate(0, 0, -.95)")
     a=s.index("flM = new T.ShaderMaterial("); s=s[:a]+"flM = !LITE ? flameM : new T.ShaderMaterial("+s[a+len("flM = new T.ShaderMaterial("):]
     r("const flT = { value: 0 },","const flT = { value: 0 }, flameM = LITE ? null : flameMk(flT),")
+    # ---- 第三輪：髒污、路面起伏、收色、鏡頭 ----
+    r("else b = SM({ color: 0x17181a, metalness: .35, roughness: .5, ...A }); b.name = n;","else { b = SM({ color: 0x17181a, metalness: .35, roughness: .5, ...A }); player && !LITE && (b.onBeforeCompile = coat) } b.name = n;")
+    r("o=vec4(c,1./(1.+(sky?3000.:min(L,2900.))));}`, { attributes: 1, uniforms: atmU })","o=vec4(c,1./(1.+(sky?3000.:min(L,2900.))));}`, { attributes: 1, uniforms: new Map([...atmU, ['skD', gdU.s]]) })")
+    r("uniform float dn,gS;uniform vec2 sU;","uniform float dn,gS;uniform vec2 sU;uniform vec3 skD;")
+    r("c=mix(c,hz,f);\n","if(sky)c*=mix(vec3(1.),skD,smoothstep(.0,.42,v.y));c=mix(c,hz,f);\n")
+    r("Object.assign(s.uniforms, { nzT: nzU,","Object.assign(s.uniforms, { dsU: dustU, nzT: nzU,")
+    r("float p7s(","uniform float dsU;float p7s(")
+    r("float kw=0.,krg=.86,pud=0.;","float kw=0.,krg=.86,pud=0.;vec2 rdN=vec2(0.);")
+    r("""b=mix(b,lc*(.8+.5*lh.y),lm*.9);krg=mix(krg,.7,lm);}}}}""","""b=mix(b,lc*(.8+.5*lh.y),lm*.9);krg=mix(krg,.7,lm);}}}}
+    ${LITE ? '' : `{float du=dsU*(1.-wet)*(1.-kb),nr=smoothstep(75.,30.,fd);vec2 gl=vec2(k1.y-k0.y+k3.y-k2.y,k2.y-k0.y+k3.y-k1.y)*.25;float gq=length(gl);gl=gq>.2?gl/gq:vec2(1.,0.);vec2 gx=vec2(gl.y,-gl.x);
+     float m1=(ns(vec2(k.x*.031,11.))-.5)*1.5,m2=(ns(vec2(k.x*.027,43.))-.5)*1.7;
+     #define TRK(Y) max(exp(-pow((abs(Y-k.w)-.78)/.27,2.)),max(.86*exp(-pow((abs(Y+m1-hw*.38)-.76)/.23,2.)),.72*exp(-pow((abs(Y+m2+hw*.40)-.76)/.21,2.))))
+     float t0=TRK(k.y),t1=TRK(k.y+.05),st=ns(vec2(k.x*.17,k.y*2.6)),s3=ns(vec2(k.x*.9,k.y*7.));float eg=smoothstep(2.3,.15,hw-ao);
+     float dd=clamp((.16+.80*smoothstep(.30,.72,n1*.35+n3*.25+st*.40)+1.1*eg)*(1.-.93*t0*(1.-eg*.6)),0.,1.);dd*=.72+.55*smoothstep(.25,.7,n4*.6+s3*.4);dd=clamp(dd*du,0.,.96);
+     vec3 dc=mix(vec3(.335,.270,.200),vec3(.255,.205,.150),n4)*(.86+.28*s3);b=mix(b,dc,dd);b*=1.-.30*t0*du*(.6+.4*s3);krg=mix(krg-.10*t0*(1.-wet),.92,dd);
+     float bk=(t1-t0)/.05*.095*(1.-wet*.6)*max(dsU,.5)*nr;rdN-=gl*-bk;
+     if(nr>.01){vec2 q=p*3.3,q3=p*11.;float a0=ns(q);vec2 rg2=vec2(ns(q+vec2(.22,0.))-a0,ns(q+vec2(0.,.22))-a0)*(.55+1.3*dd);float a1=ns(q3);rg2+=vec2(ns(q3+vec2(.3,0.))-a1,ns(q3+vec2(0.,.3))-a1)*.55*smoothstep(26.,8.,fd);rdN-=rg2*(1.-pud)*(1.-wet*.55)*nr*.9;}
+     float pr=smoothstep(20.,8.,fd);if(pr>0.){vec2 lp=p*7.3,li=floor(lp);vec3 lh=fract(sin(vec3(dot(li,vec2(127.1,311.7)),dot(li,vec2(269.5,183.3)),dot(li,vec2(419.2,371.9))))*43758.5453);if(lh.z<.05+.42*eg){vec2 v=fract(lp)-.5-(lh.xy-.5)*.5;float R=.09+.17*lh.x*lh.y,l=length(v*vec2(1.,1.2+lh.x*.6)),pm=smoothstep(R,R*.75,l)*pr*(1.-t0*.8)*(1.-kb);b=mix(b,vec3(.27,.255,.23)*(.5+lh.y),pm);b*=1.-.45*smoothstep(R*1.7,R,l)*(1.-pm)*pr;rdN+=v/R*.55*pm;krg=mix(krg,.8,pm);}}}`}""")
+    r("(vec2(ns(p*.8),ns(p*.8+40.))-.5)*.10;","(vec2(ns(p*.8),ns(p*.8+40.))-.5)*.10;nm.xy+=vec2(rdN.x,-rdN.y)*rd;")
+    r("(exp(-dot(q,q)*2.6)*.75+.10)","(exp(-dot(q,q)*3.4)*.66+.035)")
+    # 直向鏡頭：靠近一點、低一點，空路面少一點
+    r("camMode === 1 ? 8.6 : por ? 7.4 : 6.1)","camMode === 1 ? 8.6 : por ? 6.7 : 5.8)")
+    r("camMode === 1 ? 3.1 : por ? 2.75 : 2.05;","camMode === 1 ? 3.1 : por ? 2.25 : 1.85;")
+    r("e.y + (por ? 1.5 : 1.15)","e.y + (por ? 1.62 : 1.22)")
+    # 乾地也會捲起薄薄的灰
+    r("Math.abs(e.o || 0) > TW[e.seg] - 1.9 && Math.random() < dt * v * .8) { const sd = Math.sign(e.o); puff(","Math.random() < dt * v * (Math.abs(e.o || 0) > TW[e.seg] - 1.9 ? 1.5 : .7)) { const ed = Math.abs(e.o || 0) > TW[e.seg] - 1.9, sd = Math.random() < .5 ? 1 : -1; puff(")
+    r(".5, .7 + Math.random() * .5, .16)",".42, .6 + Math.random() * .5, ed ? .17 : .075)")
     return s
 if __name__=='__main__': open(sys.argv[2],'w').write(patch(open(sys.argv[1]).read()))
