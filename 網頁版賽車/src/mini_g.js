@@ -1,0 +1,14 @@
+if (MINI) { const m = new T.MeshLambertMaterial; m.onBeforeCompile = s => { Object.assign(s.uniforms, { agT: { value: ag }, agB: { value: new T.Vector4(D.ao.x0, D.ao.z0, D.ao.LX, D.ao.LZ) }, wet: wetU, k4t: { value: k4.t }, k4b: { value: k4.b }, sdf: { value: st }, wtx: { value: wt }, ptx: { value: pt }, w2: { value: w2 }, oz: { value: new T.Vector4(OX0, OZ0, OX1 - OX0, OZ1 - OZ0) }, cA: { value: cA }, sz: { value: sz }, skC: skyU.fog }); s.vertexShader = 'varying vec3 vWp;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvWp=position;'); s.fragmentShader = `precision highp sampler2DArray;uniform sampler2D sdf,wtx,ptx,w2,agT;uniform highp sampler2D k4t;uniform vec4 k4b,agB,oz,sz;uniform float wet;uniform vec3 skC;uniform sampler2DArray cA;varying vec3 vWp;float mR=0.;
+` + s.fragmentShader.replace('#include <map_fragment>', `
+  vec2 p=vWp.xz,uv=(p-sz.xy)/sz.zw;float fd=length(vViewPosition),ds=(texture2D(sdf,uv).r*255.-128.)/10.,aa=max(fwidth(ds),.012);vec3 c=vec3(0.);
+  if(ds>-aa){vec3 w=texture2D(wtx,uv).rgb;c=texture(cA,vec3(p/2.6,w.r>.5?3.:0.)).rgb;vec3 so=texture(cA,vec3(p/2.9,2.)).rgb;c=mix(c,so,smoothstep(.3,.7,w.g));vec4 q=texture2D(w2,(p-oz.xy)/oz.zw);c=mix(c,vec3(.13,.17,.05),q.r*.8);c=mix(c,vec3(.04,.06,.035),smoothstep(.42,.6,q.g));vec4 a=texture2D(ptx,uv);c=mix(c,a.rgb*.85,a.a*.9);c=mix(so*.8,c,smoothstep(.2,1.4,ds));}
+  if(ds<aa){vec3 b=texture(cA,vec3(p/1.5,4.)).rgb*.78;float cr=texture(cA,vec3(p/23.,4.)).g;b*=.75+cr*1.1;vec2 kq=(p-k4b.xy)*.5;float bl=1.;
+   if(kq.x>0.&&kq.y>0.&&kq.x<k4b.z-2.&&kq.y<k4b.w-2.){ivec2 ki=ivec2(kq);vec2 kf=fract(kq);vec4 k0=texelFetch(k4t,ki,0),k1=texelFetch(k4t,ki+ivec2(1,0),0),k2=texelFetch(k4t,ki+ivec2(0,1),0),k3=texelFetch(k4t,ki+ivec2(1,1),0);
+    if(min(min(k0.z,k1.z),min(k2.z,k3.z))>0.){vec4 k=mix(mix(k0,k1,kf.x),mix(k2,k3,kf.x),kf.y);if(max(max(k0.x,k1.x),max(k2.x,k3.x))-min(min(k0.x,k1.x),min(k2.x,k3.x))>99.)k.x=0.;float hw=k.z,ao=abs(k.y),ka=max(fwidth(k.y),.01),kw=smoothstep(hw+ka,hw-ka,ao);mR=kw;
+     float rq=(abs(k.y-k.w)-.78)/.42;b*=1.-.35*exp(-rq*rq)*kw;b=mix(b,vec3(.55,.36,.06),smoothstep(.08+ka,.08,ao)*step(fract(k.x/10.),.42)*.8);b=mix(b,vec3(.62),smoothstep(.075+ka,.075,abs(ao-hw+.62))*.85*kw);
+     float sd=sign(k.w),kb=smoothstep(1.7,2.1,abs(k.w))*smoothstep(hw-.62-ka,hw-.62,k.y*sd)*kw;b=mix(b,sin(k.x*2.6)>0.?vec3(.70):vec3(.52,.035,.025),kb);
+     float s1=k.x-56.,s2=k.x-2488.;if(s1>0.&&s1<1.8||s2>0.&&s2<2.4)b=mix(b,mod(floor(k.x/.6)+floor((k.y+20.)/.6),2.)<.5?vec3(.02):vec3(.72),kw);}}
+   b*=1.-.38*wet;c=mix(c,b,smoothstep(aa,-aa,ds));}
+  {vec2 au=(p-agB.xy)/agB.zw;float e=min(min(au.x,1.-au.x),min(au.y,1.-au.y)),g=mix(.8,texture2D(agT,au).r,smoothstep(0.,.03,e));c*=mix(.42,1.08,g);}
+  diffuseColor.rgb=c;`).replace('#include <opaque_fragment>', `if(wet>.01&&ds<0.){float f=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),4.);outgoingLight+=skC*f*.55*wet;}
+#include <opaque_fragment>`) }; return m }
