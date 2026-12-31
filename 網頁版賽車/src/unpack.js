@@ -1,0 +1,24 @@
+/* 還原 .bin、拆圖集。網頁背景執行緒、主執行緒、打包工具都用同一份；不可以用到外面的變數 */
+globalThis.UNPACK = () => {
+  const open = u => { const n = new DataView(u.buffer, u.byteOffset).getUint32(0, true), H = JSON.parse(new TextDecoder().decode(u.subarray(4, 4 + n))); let o = 4 + n; return [H, H.len.map(l => u.subarray(o, o += l))] };
+  const gunzip = async b => new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+  const un = d => d >> 1 ^ -(d & 1);
+  const lag = (s, c, n, out, step, o) => { const [op, lo, hi] = s; let { a, b } = c, p = 0; for (let i = 0; i < n; i++, o += step) { const k = op[a++]; if (k < 255) p = out[o - (k + 1) * step]; else { p = p + un(lo[b] | hi[b] << 8) << 16 >> 16; b++ } out[o] = p; p = out[o] } c.a = a; c.b = b };
+  const cv = (w, h) => { let c; if (typeof OffscreenCanvas !== 'undefined') c = new OffscreenCanvas(w, h); else { c = document.createElement('canvas'); c.width = w; c.height = h } return [c, c.getContext('2d', { willReadFrequently: true })] };
+  const pic = b => createImageBitmap(new Blob([b]));
+  return {
+    gunzip,
+    mesh(u) { const [H, S] = open(u), P = [0, 1, 2, 3, 4].map(i => S.slice(i * 3, i * 3 + 3)), PC = P.map(() => ({ a: 0, b: 0 })), [no, nb] = [S[15], S[16]], Q = S.slice(17, 24), [il, ih] = [S[24], S[25]]; let na = 0, nr = 0, qa = 0, ii = 0;
+      return H.c.map(([nv, ni, wide, off, sc, um]) => { const q = new Int16Array(nv), p = new Float32Array(nv * 3), uv = new Float32Array(nv * 2), nn = new Int8Array(nv * 4), cc = new Uint8Array(nv * 4), ta = new Uint8Array(nv * 4), ix = wide ? new Uint32Array(ni) : new Uint16Array(ni);
+        for (let j = 0; j < 3; j++) { lag(P[j], PC[j], nv, q, 1, 0); const f = off[j]; for (let i = 0, o = j; i < nv; i++, o += 3) p[o] = q[i] * sc + f } for (let j = 0; j < 2; j++) { lag(P[3 + j], PC[3 + j], nv, q, 1, 0); for (let i = 0, o = j; i < nv; i++, o += 2) uv[o] = q[i] / 32767 * um }
+        for (let i = 0, o = 0; i < nv; i++, o += 4) { const k = no[na++]; if (k < 255) { const e = o - (k + 1) * 4; nn[o] = nn[e]; nn[o + 1] = nn[e + 1]; nn[o + 2] = nn[e + 2] } else { nn[o] = nb[nr++]; nn[o + 1] = nb[nr++]; nn[o + 2] = nb[nr++] } }
+        for (let j = 0; j < 7; j++) { const s = Q[j], t = j < 4 ? cc : ta; for (let i = 0, o = j & 3, a = qa; i < nv; i++, o += 4) t[o] = s[a++] } qa += nv;
+        let m = 0; for (let i = 0; i < ni; i++, ii++) { const d = il[ii] | ih[ii] << 8; ix[i] = m - d; if (!d) m++ } return { p, uv, nn, cc, ta, ix } }) },
+    car(u) { const [H, S] = open(u), out = new Uint8Array(H.size), dv = new DataView(out.buffer), seen = new Uint8Array(H.size), c = { a: 0, b: 0 }, P = S.slice(0, 3); let ii = 0; for (const [idx, o, st, n] of H.cols) { const t = new Uint16Array(n); if (idx) { let m = 0; for (let i = 0; i < n; i++, ii++) { const x = t[i] = m - (un(S[3][ii] | S[4][ii] << 8) << 16 >> 16); if (x >= m) m = x + 1 } } else lag(P, c, n, t, 1, 0); for (let i = 0, p = o; i < n; i++, p += st) { dv.setUint16(p, t[i], true); seen[p] = seen[p + 1] = 1 } } const R = S[5]; for (let i = 0, k = 0; i < H.size; i++) if (!seen[i]) out[i] = R[k++]; return out },
+    data(u) { const [H, S] = open(u), D = H.d, hg = ({ $: k, w }) => { const b = S[k], n = b.length / 2, a = new Uint16Array(n); for (let i = 0; i < n; i++) { const x = i % w, A = x ? a[i - 1] : i ? a[i - w] : 0, B = i >= w ? a[i - w] : A, C = x && i >= w ? a[i - w - 1] : B; a[i] = A + B - C + un(b[i] | b[n + i] << 8) } return a }, raw = o => S[o.$].slice(); D.h = hg(D.h); D.sdf = raw(D.sdf); D.cls = raw(D.cls); D.gm[2] = raw(D.gm[2]); const O = D.o; O.h = hg(O.h); O.sdf = raw(O.sdf); O.cls = raw(O.cls); return D },
+    async gray(b, w, h) { const im = await pic(b), [c, x] = cv(w, h); x.drawImage(im, 0, 0); im.close(); const d = x.getImageData(0, 0, w, h).data, o = new Uint8Array(w * h); for (let i = 0; i < o.length; i++) o[i] = d[i * 4]; return o },
+    async ao(b, vx, vy, vz) { const im = await pic(b), W = im.width, H = im.height, [c, x] = cv(W, H); x.drawImage(im, 0, 0); im.close(); const d = x.getImageData(0, 0, W, H).data, o = new Uint8Array(vx * vy * vz); for (let l = 0; l < vy; l++) { const X = l % 5 * vx, Y = (l / 5 | 0) * vz; for (let j = 0; j < vz; j++) for (let i = 0; i < vx; i++) o[(l * vz + j) * vx + i] = d[((Y + j) * W + X + i) * 4] } return o },
+    /* 一次讀一整排再拆，順便上下顛倒成貼圖座標 */
+    async atlas(b, n, k, cols) { const im = await pic(b), rows = Math.ceil(n / cols), W = cols * k, [c, x] = cv(W, k), o = new Uint8Array(k * k * 4 * n), row = k * 4, sw = im.width, sh = im.height / rows; for (let r = 0; r < rows; r++) { x.clearRect(0, 0, W, k); x.drawImage(im, 0, r * sh, sw, sh, 0, 0, W, k); const d = x.getImageData(0, 0, W, k).data; for (let i = 0; i < cols && r * cols + i < n; i++) for (let j = 0; j < k; j++) { const s = j * W * 4 + i * row; o.set(d.subarray(s, s + row), (r * cols + i) * k * row + (k - 1 - j) * row) } } im.close(); return o }
+  }
+};

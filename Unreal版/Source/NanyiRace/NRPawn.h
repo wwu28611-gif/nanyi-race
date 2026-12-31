@@ -94,6 +94,7 @@ public:
 	void OnFinished();
 	void OnThud(float Volume);
 	void OnDrum(float Volume);
+	void OnHit(int32 Kind, float Speed);
 	void OnBoost(float Volume);
 	void OnBeep(float Hz, float Seconds);
 	void OnCameraReset() { bCameraCut = true; }

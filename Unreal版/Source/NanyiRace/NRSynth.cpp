@@ -24,8 +24,115 @@ bool UNRSynth::Init(int32& SampleRate)
 	return true;
 }
 
+void UNRSynth::LoadSfx()
+{
+	if (bSfxTried)
+	{
+		return;
+	}
+	bSfxTried = true;
+	const TCHAR* Names[SfNum] = { TEXT("wallL"), TEXT("crashM"), TEXT("crashH"), TEXT("car"), TEXT("land"), TEXT("pla"), TEXT("obs"), TEXT("wood0"), TEXT("wood1"), TEXT("wood2"), TEXT("wood3") };
+	for (int32 Index = 0; Index < SfNum; ++Index)
+	{
+		const FString Path = FPaths::ProjectContentDir() / TEXT("Race/Sfx") / (FString(Names[Index]) + TEXT(".raw"));
+		if (!FFileHelper::LoadFileToArray(Sfx[Index], *Path, FILEREAD_Silent))
+		{
+			UE_LOG(LogTemp, Warning, TEXT("NR sfx missing: %s"), Names[Index]);
+		}
+	}
+}
+
+void UNRSynth::PlaySfx(int32 Id, float Volume, float Pitch)
+{
+	LoadSfx();
+	if (Sfx[Id].Num() < 64)
+	{
+		Thud(Volume * 0.6f);
+		return;
+	}
+	const int16* Pcm = reinterpret_cast<const int16*>(Sfx[Id].GetData());
+	const int32 Num = Sfx[Id].Num() / 2;
+	SynthCommand([this, Pcm, Num, Volume, Pitch]()
+	{
+		FVoice& Voice = Voices[NextVoice];
+		NextVoice = (NextVoice + 1) % VoiceNum;
+		Voice = FVoice();
+		Voice.Kind = 10;
+		Voice.Volume = Volume;
+		Voice.Hz = Pitch;
+		Voice.Length = 60.f;
+		Voice.Pcm = Pcm;
+		Voice.PcmNum = Num;
+		Voice.bOn = true;
+	});
+}
+
+void UNRSynth::Hit(int32 Kind, float Speed)
+{
+	// 太密的撞擊會變小聲，不會疊成一團
+	const double Now = FPlatformTime::Seconds();
+	const double Gap = Now - LastHit;
+	if (Gap < 0.045)
+	{
+		return;
+	}
+	LastHit = Now;
+	const float Soft = Gap < 0.16 ? 0.5f : 1.f;
+	const float Pitch = 0.94f + FMath::FRand() * 0.12f;
+	if (Kind == 0)
+	{
+		if (Speed < 5.f)
+		{
+			PlaySfx(SfWallL, Soft * FMath::Clamp(Speed / 9.f, 0.3f, 0.6f), Pitch);
+			return;
+		}
+		const bool bBig = Speed >= 10.f && Now - LastBig > 0.7;
+		if (bBig)
+		{
+			LastBig = Now;
+		}
+		PlaySfx(bBig ? SfCrashH : SfCrashM, Soft * (bBig ? 1.25f : FMath::Clamp(Speed / 10.f, 0.5f, 1.f)), Pitch);
+	}
+	else if (Kind == 1)
+	{
+		PlaySfx(SfCar, Soft * FMath::Clamp(Speed / 8.f, 0.4f, 1.2f), Pitch);
+	}
+	else if (Kind == 2)
+	{
+		PlaySfx(SfLand, FMath::Min(1.f, 0.55f + Speed * 0.35f), Pitch);
+	}
+	else
+	{
+		const int32 Type = Kind - 10;
+		const float Power = Soft * FMath::Clamp(0.6f + Speed / 60.f, 0.6f, 1.f);
+		if (Type == 0 /* 木箱 */)
+		{
+			int32 Pick = FMath::RandRange(0, 3);
+			if (Pick == LastWood)
+			{
+				Pick = (Pick + 1) % 4;
+			}
+			LastWood = Pick;
+			PlaySfx(SfWood0 + Pick, Power * 1.35f, Pitch);
+		}
+		else if (Type == 1 /* 三角錐 */)
+		{
+			PlaySfx(SfPla, Power, Pitch);
+		}
+		else if (Type == 4 /* 塑膠桶 */)
+		{
+			PlaySfx(SfPla, Power * 1.1f, Pitch * 0.7f);
+		}
+		else
+		{
+			PlaySfx(SfObs, Power * (Type == 3 /* 稻草捲 */ ? 0.7f : 1.f), Pitch);
+		}
+	}
+}
+
 bool UNRSynth::LoadMusic(bool bBack, NRMusic::FCue& OutCue)
 {
+	LoadSfx();
 	SongNow = bBack ? 1 : 0;
 	if (!bSongTried[SongNow])
 	{
@@ -184,6 +291,18 @@ int32 UNRSynth::OnGenerateAudio(float* OutAudio, int32 NumSamples)
 			{
 				Voice.Phase = FMath::Frac(Voice.Phase + (48.f + 72.f * FMath::Exp(-T * 7.f)) * Step);
 				Out += FMath::Sin(Voice.Phase * UE_TWO_PI) * (0.9f * Voice.Volume + 0.1f) * FMath::Exp(-T * 6.f);
+			}
+			else if (Voice.Kind == 10)
+			{
+				const int32 At = static_cast<int32>(Voice.Pos);
+				if (At + 1 >= Voice.PcmNum)
+				{
+					Voice.bOn = false;
+					continue;
+				}
+				const float Part = static_cast<float>(Voice.Pos - At);
+				Out += FMath::Lerp(static_cast<float>(Voice.Pcm[At]), static_cast<float>(Voice.Pcm[At + 1]), Part) / 32768.f * Voice.Volume * 1.5f;
+				Voice.Pos += 48000.0 / Rate * Voice.Hz;
 			}
 			else if (Voice.Kind == 2)
 			{

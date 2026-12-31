@@ -36,6 +36,7 @@ public:
 	void MusicStop();
 
 	void Thud(float Volume) { Shot(0, Volume, 0.f, 0.27f); }
+	void Hit(int32 Kind, float Speed); // 錄音撞擊聲，檔案在 Content/Race/Sfx
 	void Drum(float Volume) { Shot(1, Volume, 0.f, 0.85f); Shot(0, Volume * 0.4f, 0.f, 0.27f); }
 	void Boost(float Volume) { Shot(2, Volume, 0.f, 0.95f); }
 	void Beep(float Hz, float Seconds) { Shot(3, 0.13f, Hz, Seconds); }
@@ -56,6 +57,9 @@ private:
 		float Low = 0.f;
 		float Band = 0.f;
 		bool bOn = false;
+		const int16* Pcm = nullptr;
+		int32 PcmNum = 0;
+		double Pos = 0.0;
 	};
 	struct FFilter
 	{
@@ -71,6 +75,13 @@ private:
 	FSongData PlayingData; // 只在聲音執行緒使用
 	NRMusic::FPlayer Player;
 
+	enum { SfWallL, SfCrashM, SfCrashH, SfCar, SfLand, SfPla, SfObs, SfWood0, SfWood1, SfWood2, SfWood3, SfNum };
+	TArray<uint8> Sfx[SfNum]; // 讀完就不再改，聲音執行緒只讀
+	bool bSfxTried = false;
+	double LastHit = -9.0, LastBig = -9.0;
+	int32 LastWood = -1;
+	void LoadSfx();
+	void PlaySfx(int32 Id, float Volume, float Pitch);
 	void Shot(int32 Kind, float Volume, float Hz, float Seconds);
 	float Noise();
 

@@ -63,6 +63,8 @@ struct FNRHost : public NRSim::IHost
 	ANRPawn* Pawn = nullptr;
 
 	virtual void Thud(double V) override { Pawn->OnThud(static_cast<float>(V)); }
+	virtual void Hit(int Kind, double V) override { Pawn->OnHit(Kind, static_cast<float>(V)); }
+	virtual void HitObs(int Type, double V) override { Pawn->OnHit(10 + Type, static_cast<float>(V)); }
 	virtual void Drum(double V) override { Pawn->OnDrum(static_cast<float>(V)); }
 	virtual void Boost(double V) override { Pawn->OnBoost(static_cast<float>(V)); }
 	virtual void Beep(double Hz, double Seconds) override { Pawn->OnBeep(static_cast<float>(Hz), static_cast<float>(Seconds)); }
@@ -559,6 +561,7 @@ void ANRPawn::OnFinished()
 }
 
 void ANRPawn::OnThud(float Volume) { Synth->Thud(Volume); }
+void ANRPawn::OnHit(int32 Kind, float Speed) { Synth->Hit(Kind, Speed); }
 void ANRPawn::OnDrum(float Volume) { Synth->Drum(Volume); }
 void ANRPawn::OnBoost(float Volume) { Synth->Boost(Volume); }
 void ANRPawn::OnBeep(float Hz, float Seconds) { Synth->Beep(Hz, Seconds); }

@@ -28,6 +28,8 @@ struct IHost
 {
 	virtual ~IHost() {}
 	virtual void Thud(double) {}
+	virtual void Hit(int, double) {} // 0 牆 1 車 2 落地 3 障礙物（第二個數是速度）
+	virtual void HitObs(int, double) {}
 	virtual void Drum(double) {}
 	virtual void Boost(double) {}
 	virtual void Beep(double, double) {}
@@ -319,7 +321,7 @@ private:
 			{
 				const double V = C.V(), Sc = Vn / MaxD(V, 1); C.Vx -= Rx * Sd * Vn * 1.18; C.Vz -= Rz * Sd * Vn * 1.18; const double K = 1 - MinD(.5, Sc * .55); C.Vx *= K; C.Vz *= K;
 				C.H += AngD(H - C.H) * MinD(1, Sc * .9 + Dt * 2); if (Vn > 5) C.Dr = 0;
-				if (C.bMe && Vn > 2.5) { Shake = MaxD(Shake, MinD(1, Vn / 16)); Host->Thud(MinD(1, Vn / 14)); }
+				if (C.bMe && Vn > 2.5) { Shake = MaxD(Shake, MinD(1, Vn / 16)); Host->Hit(0, Vn); }
 				if (Vn > 2) for (int I = 0; I < 6; I++) Host->Puff(C.X + Rx * Sd * .95, C.Y + .55, C.Z + Rz * Sd * .95, C.Vx * .5 + (Rand() - .5) * 5, Rand() * 3.5, C.Vz * .5 + (Rand() - .5) * 5, .09, .35, 1, 1);
 			}
 		}
@@ -336,7 +338,7 @@ private:
 			if (C.Y <= G)
 			{
 				C.Y = G; C.bAir = false; C.Lvy = 0;
-				if (C.bMe && C.At > .28) { Shake = MaxD(Shake, .42); Host->Thud(.6); C.N = MinD(2, C.N + MinD(.5, C.At * .42)); Host->Pop(PopAir, C.At); }
+				if (C.bMe && C.At > .28) { Shake = MaxD(Shake, .42); Host->Hit(2, C.At); C.N = MinD(2, C.N + MinD(.5, C.At * .42)); Host->Pop(PopAir, C.At); }
 				for (int I = 0; I < 8; I++) Host->Puff(C.X + (Rand() - .5) * 2, G + .2, C.Z + (Rand() - .5) * 2, (Rand() - .5) * 5, .8, (Rand() - .5) * 5, .7, .7, .3, 0);
 			}
 		}
@@ -371,7 +373,7 @@ private:
 			{
 				const double X = B.X + std::sin(B.H) * Q - A.X - std::sin(A.H) * P, Z = B.Z + std::cos(B.H) * Q - A.Z - std::cos(A.H) * P, D = Hyp(X, Z); if (D >= 1.95 || D <= .01) continue;
 				const double Ex = (1.95 - D) / 2, Nx = X / D, Nz = Z / D; A.X -= Nx * Ex; A.Z -= Nz * Ex; B.X += Nx * Ex; B.Z += Nz * Ex;
-				const double Rv = (B.Vx - A.Vx) * Nx + (B.Vz - A.Vz) * Nz; if (Rv < 0) { const double K = Rv * .55; A.Vx += Nx * K; A.Vz += Nz * K; B.Vx -= Nx * K; B.Vz -= Nz * K; if (A.bMe && Rv < -2) { Shake = MaxD(Shake, .3); Host->Thud(MinD(.8, -Rv / 12)); } }
+				const double Rv = (B.Vx - A.Vx) * Nx + (B.Vz - A.Vz) * Nz; if (Rv < 0) { const double K = Rv * .55; A.Vx += Nx * K; A.Vz += Nz * K; B.Vx -= Nx * K; B.Vz -= Nz * K; if (A.bMe && Rv < -2) { Shake = MaxD(Shake, .3); Host->Hit(1, -Rv); } }
 			}
 		}
 	}
@@ -405,7 +407,7 @@ private:
 					if (V > 1.5 && !O.St)
 					{
 						O.St = 1; O.Age = 0; O.Vx = C.Vx * (.75 + Rand() * .5) + X / Dd * 3; O.Vz = C.Vz * (.75 + Rand() * .5) + Z / Dd * 3; O.Vy = O.bHard ? 1.6 + V * .07 + Rand() * 2 : 2.5 + V * .09 + Rand() * 3; O.Rx = (Rand() - .5) * 16; O.Ry = (Rand() - .5) * 12; O.Rz = (Rand() - .5) * 16; O.A = O.B = O.C = 0;
-						C.Vx *= Slow[O.T]; C.Vz *= Slow[O.T]; if (C.bMe) { Shake = MaxD(Shake, .16); Host->Thud(O.T == ObCone ? .18 : .5); C.N = MinD(2, C.N + .025); }
+						C.Vx *= Slow[O.T]; C.Vz *= Slow[O.T]; if (C.bMe) { Shake = MaxD(Shake, .16); Host->HitObs(O.T, V); C.N = MinD(2, C.N + .025); }
 						if (O.T != ObCone) for (int I = 0; I < 5; I++) Host->Puff(O.X, O.Y + .5, O.Z, O.Vx * .3 + (Rand() - .5) * 5, Rand() * 3, O.Vz * .3 + (Rand() - .5) * 5, .5, .7, .35, 0);
 					}
 				}
