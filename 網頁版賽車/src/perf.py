@@ -11,7 +11,7 @@ let qk = store.get('q', weak ? 'low' : store.get('qa', window.__pc ? 'ultra' : t
     r("ao: 0, bloom: 0, msaa: 0, refl: 0 }","ao: 0, bloom: 0, msaa: 0, refl: 0, lite: 1 }")
     # 2. 解析度先看總像素，再即時調
     r("let pr = Math.min(devicePixelRatio || 1, q.pr); renderer.setPixelRatio(pr);","const prTop = () => Math.min(devicePixelRatio || 1, q.pr), prFit = mp => Math.min(prTop(), Math.sqrt(mp * 1e6 / (innerWidth * innerHeight))); let pr = touch ? prTop() : prFit(weak ? .8 : { low: 1.6, mid: 2.2, high: 3.7, ultra: 8.3 }[qk]); renderer.setPixelRatio(pr);")
-    a=s.index("fT += (t - last) / 1000 || 0; fN++; last = t;"); b=s.index(" frame(dt); if (run && !paused) mus.tick(dt);")
+    a=s.index("fT += (t - last) / 1000 || 0; fN++; last = t;"); b=s.index(" frame(dt * slowK(dt)); if (run && !paused) mus.tick(dt);")
     s=s[:a]+"tune(t - last); last = t;"+s[b:]
     r("dt = Math.min(.05, (t - last) / 1000 || .016)","dt = Math.min(.1, (t - last) / 1000 || .016)")
     r("function loop(t) {","""/* 每半秒看一次實際速度：太慢就先降解析度，還不夠再關特效；很順才慢慢調回來 */
