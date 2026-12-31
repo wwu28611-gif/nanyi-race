@@ -17,7 +17,7 @@ def patch(s):
 void mainImage(const in vec4 i,const in vec2 uv,out vec4 o){vec2 d=uv-ctr;float r=length(d*vec2(aspect>1.?1.:aspect,aspect>1.?1./aspect:1.)*1.6);float k=amt*.55*smoothstep(.22,1.1,r);vec3 c=clamp(i.rgb,0.,60.);vec2 v=-d*k;float L=1./max(i.a,1e-4)-1.;
  if(mK>.001){vec4 w=iVP*vec4(uv*2.-1.,1.,1.);vec3 P=cP+normalize(w.xyz/w.w-cP)*min(L,1500.);bool car=false;for(int n=0;n<4;n++){vec3 e=P-mC[n].xyz;if(dot(e,e)<9.){float S=sin(mC[n].w),C=cos(mC[n].w);if(abs(e.x*C-e.z*S)<1.25&&abs(e.x*S+e.z*C)<2.75&&e.y>.13)car=true;}}
   vec4 z=pVP*vec4(P,1.);if(car)v=vec2(0.);else{vec2 m=(uv-(z.xy/max(z.w,.05)*.5+.5))*mK;float l=length(m);v+=m*min(1.,.05/max(l,1e-5));}}
- if(dot(v,v)>1e-7){float j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5,w=1.;for(int n=0;n<@N;n++){float t=(float(n)+.5+j)/float(@N)-.5;vec4 e=texture2D(inputBuffer,clamp(uv+v*t,vec2(.001),vec2(.999)));float g=step(min(L*.7,L-1.2),1./max(e.a,1e-4)-1.);c+=clamp(e.rgb,0.,10.)*g;w+=g;}c/=w;}
+ if(dot(v,v)>1e-7){float j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5,w=1.;for(int n=0;n<@N;n++){float t=(float(n)+.5+j)/float(@N)-.5;vec4 e=texture2D(inputBuffer,clamp(uv+v*t,vec2(.001),vec2(.999)));float g=step(min(L*.86,L-.5),1./max(e.a,1e-4)-1.);c+=clamp(e.rgb,0.,10.)*g;w+=g;}c/=w;}
  if(ln>.01){float a=atan(d.y,d.x)*34.;float id=floor(a);float s=h1(id+floor(tt*17.)*7.);float f=smoothstep(.5,.0,abs(fract(a)-.5))*step(.80,s)*smoothstep(.38,1.,r)*ln;c+=f*vec3(.55,.75,1.)*.5;}o=vec4(c,1.);}`.replace(/@N/g, N), { uniforms: new Map([...blurU, ['mK', mbU.k], ['iVP', atmU.get('iVP')], ['pVP', mbU.p], ['cP', atmU.get('cP')], ['mC', mbU.c]]) }) } }"""+s[b:]
     r("stepCube(cubeI === 0 && !cubeU.once ? (cubeU.once = 1) : 0); gradeU.get('ex').value = expo * autoE; comp.render(dt) }","stepCube(cubeI === 0 && !cubeU.once ? (cubeU.once = 1) : 0); gradeU.get('ex').value = expo * autoE; lookPre(dt); gdU.t.value = clock % 97; comp.render(dt); lookPost() }")
     # 調色：各時段各自的暗部／亮部色調、綠色偏橄欖、底片顆粒
@@ -28,7 +28,7 @@ void mainImage(const in vec4 i,const in vec2 uv,out vec4 o){vec2 d=uv-ctr;float 
     r("lfU.k.value = (1 - n * .85) * (rn ? .25 : 1);","lfU.k.value = (1 - n * .85) * (rn ? .25 : 1); lookGrade();")
     # 樹葉透光（次表面散射的簡化版）：逆光時葉子透出黃綠色
     r("clearcoatSpecularIndirect*=sO;\n","clearcoatSpecularIndirect*=sO;\n")
-    r(" vec3 aR=reflect(-aV,aN);float so=","${k === 1 && !LITE ? `\n#if NUM_DIR_LIGHTS > 0\n{vec3 sL=directionalLights[0].direction,vV=normalize(vViewPosition);float bk=pow(clamp(dot(-vV,sL),0.,1.),3.),wr=clamp(-dot(normal,sL)*.6+.4,0.,1.);reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(1.12,1.1,.5)*directionalLights[0].color*(bk*.27+wr*.045)*smoothstep(.25,.95,A);}\n#endif\n` : ''} vec3 aR=reflect(-aV,aN);float so=")
+    r(" vec3 aR=reflect(-aV,aN);float so=","${k === 1 && !LITE ? `\n#if NUM_DIR_LIGHTS > 0\n{vec3 sL=directionalLights[0].direction,vV=normalize(vViewPosition);float bk=pow(clamp(dot(-vV,sL),0.,1.),3.),wr=clamp(-dot(normal,sL)*.6+.4,0.,1.);reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(.92,1.08,.62)*directionalLights[0].color*(bk*.17+wr*.035)*smoothstep(.25,.95,A);}\n#endif\n` : ''} vec3 aR=reflect(-aV,aN);float so=")
     # 水窪邊緣不再是一刀切
     r("pud=wet*smoothstep(.60,.70,pn)*kw;","pn+=(n4-.5)*.07+(ns(p*4.7)-.5)*.05+(ns(p*13.)-.5)*.02;pud=wet*smoothstep(.57,.76,pn)*kw;")
     # 車燈
@@ -54,5 +54,25 @@ void mainImage(const in vec4 i,const in vec2 uv,out vec4 o){vec2 d=uv-ctr;float 
   return mix( 1., s / 14., shadowIntensity ); }
 ` ) }
 { const c = T.ShaderChunk; let s = c.lights_fragment_begin; const a = s.indexOf('directionalLight =""")
+    # ---- 第二輪：傍晚低角度逆光、壓彩度、路面細節、火焰 ----
+    r("dir: [-.80, .40, .44], sun: 6.2, sc: '#ffb070', env: 1.35, amb: .40, fog: '#c79f80', fk: .62, fd: .00075, exp: 1.0,","dir: [-.80, .27, .44], low: 1, sun: 8.2, sc: '#ffa05a', env: 1.10, amb: .32, fog: '#b98f78', fk: .62, fd: .00085, exp: .98,")
+    r("const dir = V(...c.dir).normalize();","const dir = V(...c.dir).normalize(); if (c.low) { let sx = 0, sz = 0; for (let i = START; i < FIN; i++) { sx += Math.sin(TH[i]); sz += Math.cos(TH[i]) } const l = Math.hypot(sx, sz) || 1, a = Math.atan2(sx / l, sz / l) + .30, y = .25; dir.set(Math.sin(a) * Math.sqrt(1 - y * y), y, Math.cos(a) * Math.sqrt(1 - y * y)) }")
+    r("[[.52, .47, .50], [2.0, 1.05, .46], .0019, .85]","[[.40, .39, .47], [1.55, .80, .34], .0021, .72]")
+    # 除了紅、橘，其他顏色都收一點，讓紅車當主角
+    r("float gd=max(0.,c.g-max(c.r,c.b));","{float wm=smoothstep(.04,.30,c.r-c.g),ll=dot(c,vec3(.2126,.7152,.0722));c=mix(vec3(ll),c,mix(gC,1.04,wm));}float gd=max(0.,c.g-max(c.r,c.b));")
+    r("uniform float sat,ex,gT;","uniform float sat,ex,gT,gC;")
+    r("['gT', gdU.t]]","['gT', gdU.t], ['gC', gdU.c]]")
+    # 路面：補丁、裂縫邊、落葉、亮度不均，粗糙度降低才接得到逆光
+    r("krg=mix(krg,.035,pud);b*=1.-.55*pud;","""krg=mix(krg,.035,pud);b*=1.-.55*pud;
+    {float fl=smoothstep(70.,22.,fd);krg-=(1.-wet)*(.20+.16*n2+.10*(n4-.5)+.10*smoothstep(.55,.75,ns(p*.6)));
+     float ci=floor(k.x/13.),h0=fract(sin(ci*91.7)*4375.5),h1=fract(sin(ci*47.3)*2731.3);if(h0>.45){vec2 pc=vec2(fract(k.x/13.)*13.-6.5,k.y-(h1-.5)*hw*1.1),ph=vec2(1.6+h1*3.2,.7+h0*.8);vec2 pd=abs(pc+vec2(ns(p*1.9)-.5,ns(p*2.3+9.)-.5)*.10)-ph;float pe=max(pd.x,pd.y),pi=smoothstep(.03+aa,-.03,pe);b*=mix(1.,.74+.10*n4,pi*(1.-kb));b*=1.-.45*smoothstep(.05+aa,.0,abs(pe))*(1.-kb);krg+=pi*.07*(1.-wet);}
+     float ed=smoothstep(3.4,.3,hw-ao)*.75+.10*smoothstep(.55,.8,ns(p*.23+3.));if(fl>0.){for(int q=0;q<2;q++){vec2 lp=p*(q==0?5.2:8.1)+float(q)*31.,li=floor(lp);vec3 lh=fract(sin(vec3(dot(li,vec2(127.1,311.7)),dot(li,vec2(269.5,183.3)),dot(li,vec2(419.2,371.9))))*43758.5453);if(lh.z<ed*.5){vec2 lf2=fract(lp)-.5-(lh.xy-.5)*.4;float la=lh.x*6.283;lf2=mat2(cos(la),-sin(la),sin(la),cos(la))*lf2;float ld=length(lf2*vec2(1.,2.1+lh.y));float lm=smoothstep(.30,.24,ld)*fl;vec3 lc=mix(vec3(.23,.12,.035),mix(vec3(.30,.20,.05),vec3(.13,.07,.03),lh.y),step(.45,lh.x));b=mix(b,lc*(.8+.5*lh.y),lm*.9);krg=mix(krg,.7,lm);}}}}""")
+    r("nm=mix(nm,an,max(rd,gm));","nm=mix(nm,an,max(rd,gm));nm.xy*=1.+rd*.7;nm.xy+=rd*(1.-wet)*(vec2(ns(p*.8),ns(p*.8+40.))-.5)*.10;")
+    r("for(int n=0;n<14;n++){float t=(float(n)+j)/14.*.94;","for(int n=0;n<${q.ao ? 26 : 14};n++){float t=(float(n)+j)/${q.ao ? '26.' : '14.'}*.94;")
+    r("f.position.set(x, .36, -2.2); f.visible = false;","f.position.set(x, .36, -2.2); if (!LITE) { const s = new T.Sprite(nozM); s.scale.set(.62, .62, 1); s.position.z = -.10; f.add(s) } f.visible = false;")
+    # 氮氣火焰
+    r("flG = new T.CylinderGeometry(.13, .01, 1.9, 12, 6, true).rotateX(Math.PI / 2).translate(0, 0, -.95)","flG = !LITE ? flameG() : new T.CylinderGeometry(.13, .01, 1.9, 12, 6, true).rotateX(Math.PI / 2).translate(0, 0, -.95)")
+    a=s.index("flM = new T.ShaderMaterial("); s=s[:a]+"flM = !LITE ? flameM : new T.ShaderMaterial("+s[a+len("flM = new T.ShaderMaterial("):]
+    r("const flT = { value: 0 },","const flT = { value: 0 }, flameM = LITE ? null : flameMk(flT),")
     return s
 if __name__=='__main__': open(sys.argv[2],'w').write(patch(open(sys.argv[1]).read()))
