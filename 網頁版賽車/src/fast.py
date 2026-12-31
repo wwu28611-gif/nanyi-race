@@ -40,7 +40,7 @@ def patch(s):
     # 組裝順序：等校舍下載的時候先種樹
     r("const say = m => { $('loadT').textContent = m; return new Promise(r => setTimeout(r, 15)) }; SDF = await gray(D.sdf, D.sw, D.sh); CLS = await gray(D.cls, D.cw, D.ch); OSD = await gray(O.sdf, O.sw, O.sh); OCL = await gray(O.cls, O.cw, O.ch); gmask = { w: D.gm[0], h: D.gm[1], d: await gray(D.gm[2], D.gm[0], D.gm[1]) }; await loadAO();",
       "const say = m => { L_.step({ '鋪賽道': .1, '種樹': .25, '搬校舍': .35, '發車': .55, '準備畫面': .75 }[m] || 0); return new Promise(r => setTimeout(r)) }; ATL = atlases(); ATL.catch(() => { }); { const M = await Promise.all([gray(D.sdf, D.sw, D.sh), gray(D.cls, D.cw, D.ch), gray(O.sdf, O.sw, O.sh), gray(O.cls, O.cw, O.ch), gray(D.gm[2], D.gm[0], D.gm[1]), loadAO()]); [SDF, CLS, OSD, OCL] = M; gmask = { w: D.gm[0], h: D.gm[1], d: M[4] } }")
-    TR="trees = TREES({ scene, renderer, leaf, bark, barkN, palmT, q }); trees.R = q.imp; trees.build(D.t_trees);"
+    TR="trees = TREES({ scene, renderer, leaf, umb, bark, barkN, palmT, q }); trees.R = q.imp; trees.build(D.t_trees);"
     r("await say('種樹'); "+TR,""); r("await say('搬校舍'); await buildCampus();","await say('種樹'); "+TR+" await say('搬校舍'); await buildCampus();")
     # 選單先開著，載入中改過的選項在這裡套上
     r("setWet(wetK); await setT(curT); initCube();","do { mode = store.get('mode', mode); diff = store.get('diff', diff); auto = store.get('auto', auto) ? 1 : 0; curT = store.get('t', curT); wetK = store.get('wet', wetK); setWet(wetK); await setT(curT) } while (store.get('t', curT) !== curT || store.get('wet', wetK) !== wetK); mode = store.get('mode', mode); diff = store.get('diff', diff); auto = store.get('auto', auto) ? 1 : 0; initCube();")

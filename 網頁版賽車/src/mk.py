@@ -52,7 +52,7 @@ a=next(i for i,l in enumerate(L) if l.startswith('let gC = 4')); b=next(i for i,
 Gr="const GG = .9; let trees, grass, gmask;\n"+'\n'.join(L[a:b])
 import json as _j,os as _o
 CUES=_j.dumps({k:_j.load(open(f)) for k,f in(('go','music/cue_go.json'),('yao','music/cue.json')) if _o.path.exists(f)})
-head=open('head.js').read()+'\n'+open('fx.js').read(); OBS=open('obs.js').read(); game=open('game.js').read().replace('/* ---------- 介面 ---------- */',open('cine.js').read()+'/* ---------- 介面 ---------- */').replace("'@CUES@'",CUES).replace('LAMPS',open('lamps.txt').read()).replace('near_','near_'); PX=open('prox.json').read()
+head=open('head.js').read()+'\n'+open('fx.js').read()+'\n'+open('plants.js').read(); OBS=open('obs.js').read(); game=open('game.js').read().replace('/* ---------- 介面 ---------- */',open('cine.js').read()+'/* ---------- 介面 ---------- */').replace("'@CUES@'",CUES).replace('LAMPS',open('lamps.txt').read()).replace('near_','near_'); PX=open('prox.json').read()
 E=E.replace('near = new T.DirectionalLight','near_ = new T.DirectionalLight'); import re as _r
 E=_r.sub(r'(?<![\w.])near(?=\.(shadow|userData|target|position))','near_',E).replace('[near, q.nm]','[near_, q.nm]')
 import perf
