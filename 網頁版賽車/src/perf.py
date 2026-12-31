@@ -48,6 +48,18 @@ let qk = store.get('q',""")
     r("sky.renderOrder = -5;","sky.renderOrder = 5;")
     r("m.receiveShadow = true; m.userData.g = 1; scene.add(m)","m.receiveShadow = true; m.renderOrder = 2; m.userData.g = 1; scene.add(m)")
     r("const m = new T.Mesh(g, omat); m.receiveShadow = true;","const m = new T.Mesh(g, omat); m.userData.v = 1; m.renderOrder = 3; m.receiveShadow = true;")
+    # iPad 的 Safari 用快速數學編譯，會把「檢查壞值」整段當廢話刪掉，壞點一進泛光就擴散成一大塊黑。
+    # 檢查用的數字改成執行時才給（編譯器猜不到就刪不掉），泛光入口和大氣那道再各擋一次
+    r("bvec3 okv(vec3 c){uvec3 b=floatBitsToUint(c)&0x7f800000u;return notEqual(b,uvec3(0x7f800000u));}","uniform highp uint nanM;bvec3 okv(vec3 c){uint m=nanM==0u?0x7f800000u:nanM;return notEqual(floatBitsToUint(c)&uvec3(m),uvec3(m));}")
+    r("T.ShaderChunk.common += ","""for (const k of ['basic', 'lambert', 'phong', 'standard', 'physical', 'sprite', 'points']) if (T.ShaderLib[k]) T.ShaderLib[k].uniforms.nanM = { value: 0x7f800000 };
+const BADV = 'uniform highp uint bvM;bool badv(vec3 c){uvec3 b=floatBitsToUint(c)&uvec3(bvM);return any(isnan(c))||any(isinf(c))||any(equal(b,uvec3(bvM)));}\\n';
+T.ShaderChunk.common += """)
+    r("SAFE.replace(/okv/g,'okw').replace(/safe3/g,'safeA') + `uniform mat4 iVP;","SAFE.replace(/okv/g,'okw').replace(/safe3/g,'safeA').replace(/nanM/g,'nanA') + BADV + `uniform mat4 iVP;")
+    r("{vec3 c=min(safeA(i.rgb),vec3(60.));vec4 w=iVP","{vec3 c0=i.rgb;if(badv(c0)){c0=vec3(0.);for(int n=0;n<8;n++){float a=float(n)*2.4,r=1.5+float(n)*.8;vec3 t=texture2D(inputBuffer,uv+vec2(cos(a),sin(a))*r*texelSize).rgb;if(!badv(t)){c0=t;break;}}}c0=min(safeA(c0),vec3(60.));vec3 c=c0;vec4 w=iVP")
+    r(" o=vec4(c,1./(1.+(sky?"," if(badv(c))c=c0;o=vec4(c,1./(1.+(sky?")
+    r("['skD', gdU.s]]","['skD', gdU.s], ['bvM', new T.Uniform(0x7f800000)], ['nanA', new T.Uniform(0x7f800000)]]")
+    r("const fx = []; if (q.bloom) fx.push(","const fx = []; if (q.bloom) { fx.push(")
+    r("mipmapBlur: true, radius: .7 }));","mipmapBlur: true, radius: .7 })); const l = fx[0].luminanceMaterial, k = 'vec4 texel=texture2D(inputBuffer,vUv);'; if (!l.fragmentShader.includes(k)) throw new Error('泛光'); l.uniforms.bvM = { value: 0x7f800000 }; l.fragmentShader = l.fragmentShader.replace('void main(){' + k, BADV + 'void main(){' + k + 'if(badv(texel.rgb))texel=vec4(0.);texel=clamp(texel,0.,60.);') }")
     # 天空大圖縮小、貼圖送上顯示晶片後就把手上那份丟掉
     r("if (srgb) t.colorSpace = T.SRGBColorSpace; if (rep)","if (MOB && t.image.width > 3072) { const c = document.createElement('canvas'); c.width = LITE ? 2048 : 3072; c.height = Math.round(t.image.height * c.width / t.image.width); c.getContext('2d').drawImage(t.image, 0, 0, c.width, c.height); t.image = c } if (srgb) t.colorSpace = T.SRGBColorSpace; if (rep)")
     r("const k = LITE ? sz / 2 : sz;","const k = LITE || MOB && !srgb ? sz / 2 : sz;")
