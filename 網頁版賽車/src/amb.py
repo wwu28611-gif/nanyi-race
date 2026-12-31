@@ -1,7 +1,7 @@
 import numpy as np,wave,os,base64,json,sys
 from scipy.signal import butter,sosfiltfilt
 U='/mnt/user-data/uploads/'; S=44100
-A={'wood':'6bc65296-5691','lake':'ab5540b1-5692','rain':'01fa54fa-5693','night':'dfead817-5694','dusk':'b4447f8f-5695','day':'973beb29-5696'}
+A={'wood':'6bc65296-5691','lake':'ab5540b1-5692','night':'dfead817-5694','dusk':'b4447f8f-5695','day':'973beb29-5696'}
 js={}; raw=sys.argv[1] if len(sys.argv)>1 else None
 for k,f in A.items():
     os.system(f'ffmpeg -y -v error -i {U}{f}.mp4 -vn -ac 1 -ar {S} -c:a pcm_f32le -f f32le /tmp/x.f32'); a=np.fromfile('/tmp/x.f32',np.float32).astype(float)
