@@ -9,13 +9,16 @@ def patch(s):
     r("/* ---------- 賽道設施 ---------- */",J+"/* ---------- 賽道設施 ---------- */")
     # 大氣：順便把距離寫進透明色版（框架只留 0～1，所以存倒數），後面的動態模糊就不必讀深度（原本讀寫同一張深度圖，精緻／極致畫質會整道被丟掉）
     r(" o=vec4(c,i.a);}`, { attributes: 1, uniforms: atmU })"," o=vec4(c,1./(1.+(sky?3000.:min(L,2900.))));}`, { attributes: 1, uniforms: atmU })")
-    r("if (q.bloom) { comp.addPass(new PP.EffectPass(cam, new AtmoEffect));","if (q.bloom) { if (q.ao) comp.addPass(new PP.EffectPass(cam, new PassEffect)); comp.addPass(new PP.EffectPass(cam, new AtmoEffect));")
+    r("if (q.bloom) { comp.addPass(new PP.EffectPass(cam, new AtmoEffect));","if (q.bloom) { if (q.ao) comp.addPass(passP = new PP.EffectPass(cam, new PassEffect)); comp.addPass(new PP.EffectPass(cam, new AtmoEffect));")
+    # 手機變慢會自動關環境遮蔽，中繼那一道要跟著關，不然讀寫又撞在一起，整個畫面會糊掉
+    r("let comp, ao;","let comp, ao, passP;")
+    r("if (ao) ao.enabled = false;","if (ao) ao.enabled = false; if (passP) passP.enabled = false;")
     r("class SharpEffect extends EffB","class PassEffect extends EffB { constructor() { super('Pass', 'void mainImage(const in vec4 i,const in vec2 uv,out vec4 o){o=i;}') } }\nclass SharpEffect extends EffB")
     # 動態模糊：每一點照自己在畫面上的移動量拉，車子保持清楚
     a=s.index("class RadialEffect extends"); b=s.index("\n",a)
     s=s[:a]+"""class RadialEffect extends Object.getPrototypeOf(PP.VignetteEffect) { constructor() { const N = q.ao ? 12 : 7; super('Radial', `uniform float amt,ln,tt,mK;uniform vec2 ctr;uniform mat4 iVP,pVP;uniform vec3 cP;uniform vec4 mC[4];float h1(float n){return fract(sin(n*91.7)*4375.5);}
 void mainImage(const in vec4 i,const in vec2 uv,out vec4 o){vec2 d=uv-ctr;float r=length(d*vec2(aspect>1.?1.:aspect,aspect>1.?1./aspect:1.)*1.6);float k=amt*.55*smoothstep(.22,1.1,r);vec3 c=clamp(i.rgb,0.,60.);vec2 v=-d*k;float L=1./max(i.a,1e-4)-1.;
- if(mK>.001){vec4 w=iVP*vec4(uv*2.-1.,1.,1.);vec3 P=cP+normalize(w.xyz/w.w-cP)*min(L,1500.);bool car=false;for(int n=0;n<4;n++){vec3 e=P-mC[n].xyz;if(dot(e,e)<9.){float S=sin(mC[n].w),C=cos(mC[n].w);if(abs(e.x*C-e.z*S)<1.25&&abs(e.x*S+e.z*C)<2.75&&e.y>.13)car=true;}}
+ if(mK>.001&&i.a<.98){vec4 w=iVP*vec4(uv*2.-1.,1.,1.);vec3 P=cP+normalize(w.xyz/w.w-cP)*min(L,1500.);bool car=false;for(int n=0;n<4;n++){vec3 e=P-mC[n].xyz;if(dot(e,e)<9.){float S=sin(mC[n].w),C=cos(mC[n].w);if(abs(e.x*C-e.z*S)<1.25&&abs(e.x*S+e.z*C)<2.75&&e.y>.13)car=true;}}
   vec4 z=pVP*vec4(P,1.);if(car)v=vec2(0.);else{vec2 m=(uv-(z.xy/max(z.w,.05)*.5+.5))*mK;float l=length(m);v+=m*min(1.,.036/max(l,1e-5));}}
  if(dot(v,v)>1e-7){float j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5,w=1.;for(int n=0;n<@N;n++){float t=(float(n)+.5+j)/float(@N)-.5;vec4 e=texture2D(inputBuffer,clamp(uv+v*t,vec2(.001),vec2(.999)));float g=step(min(L*.86,L-.5),1./max(e.a,1e-4)-1.);c+=clamp(e.rgb,0.,10.)*g;w+=g;}c/=w;}
  if(ln>.01){float a=atan(d.y,d.x)*34.;float id=floor(a);float s=h1(id+floor(tt*17.)*7.);float f=smoothstep(.5,.0,abs(fract(a)-.5))*step(.80,s)*smoothstep(.38,1.,r)*ln;c+=f*vec3(.55,.75,1.)*.5;}o=vec4(c,1.);}`.replace(/@N/g, N), { uniforms: new Map([...blurU, ['mK', mbU.k], ['iVP', atmU.get('iVP')], ['pVP', mbU.p], ['cP', atmU.get('cP')], ['mC', mbU.c]]) }) } }"""+s[b:]
