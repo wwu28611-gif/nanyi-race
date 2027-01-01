@@ -1,5 +1,7 @@
 /* 先給選單，東西在背景載：下載進度、離線快取、背景執行緒、抓不到就退回舊的 .js */
 (() => {
+  // 朋友的連結：房號單數是逆向，載入前就先選好路線，不用整個重載
+  try { const h = (location.hash.match(/^#(\d{5})$/) || [])[1]; if (h) localStorage.setItem('tnnua-race-dir', JSON.stringify(h % 2 ? 'back' : 'go')) } catch { }
 'use strict';
 const MAN = '@MAN@', $ = id => document.getElementById(id), touch = matchMedia('(pointer:coarse)').matches;
 const st = { get(k, d) { try { return JSON.parse(localStorage.getItem('tnnua-race-' + k)) ?? d } catch { return d } }, set(k, v) { try { localStorage.setItem('tnnua-race-' + k, JSON.stringify(v)) } catch { } } };
