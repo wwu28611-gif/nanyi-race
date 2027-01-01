@@ -26,7 +26,7 @@ echo SDK>"%OUT%\status.txt"
 call "%UE%\Engine\Build\BatchFiles\RunUAT.bat" Turnkey -command=VerifySdk -platform=Android -UpdateIfNeeded -noturnkeyvariables -utf8output >"%OUT%\apk_sdk.log" 2>&1
 if errorlevel 1 (
   echo SDK_FAILED>"%OUT%\status.txt"
-  echo   安卓開發工具還沒裝好。照「安卓打包說明.txt」做，或把 Saved\NA\apk_sdk.log 傳給 Claude
+  echo   安卓開發工具還沒裝好。照「APK-README.txt」做，或把 Saved\NA\apk_sdk.log 傳給 Claude
   pause & exit /b 1
 )
 echo   [2/4] 編譯編輯器程式
