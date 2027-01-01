@@ -183,6 +183,13 @@ void ANRPawn::BeginPlay()
 #endif
 
 	LoadSave();
+	if (bShots)
+	{
+		// 拍照比對要固定條件，不受玩家存檔影響
+		Tod = 1;
+		bRain = false;
+		CamMode = 0;
+	}
 	FString DirText;
 	if (FParse::Value(Command, TEXT("NRDir="), DirText))
 	{
@@ -868,9 +875,9 @@ void ANRPawn::ApplyLook()
 	};
 	// 晚上那盞「太陽」當月亮用
 	const FLook Looks[3] = {
-		{ -52.0, 62.0, 10.f, 5900.f, 1.1f, 0.006f, 0.8f, 4.5f },
-		{ -19.0, 62.0, 8.0f, 4300.f, 1.25f, 0.010f, 0.0f, 4.0f },
-		{ -42.0, 20.0, 0.12f, 9500.f, 1.6f, 0.008f, -2.2f, 1.6f },
+		{ -52.0, 62.0, 10.f, 6200.f, 1.5f, 0.006f, 0.8f, 4.5f },
+		{ -23.0, 62.0, 8.0f, 5600.f, 2.0f, 0.008f, 0.0f, 4.0f },
+		{ -42.0, 20.0, 0.30f, 9000.f, 3.2f, 0.008f, -2.2f, 1.6f },
 	};
 	// 手機的天空是照片，太陽方向和曝光要配合它
 	const FLook Phone[3] = {
@@ -916,6 +923,16 @@ void ANRPawn::ApplyLook()
 			It->Settings.bOverride_AutoExposureSpeedDown = true;
 			It->Settings.AutoExposureSpeedUp = 1.2f;
 			It->Settings.AutoExposureSpeedDown = 0.8f;
+			// 陰影不能黑成一片：曝光補一點、暗部拉起來、對比放鬆
+			const float Lift[3] = { 0.5f, 0.75f, 1.3f };
+			It->Settings.bOverride_AutoExposureBias = true;
+			It->Settings.AutoExposureBias = Lift[FMath::Clamp(Tod, 0, 2)];
+			It->Settings.bOverride_FilmToe = true;
+			It->Settings.FilmToe = 0.45f;
+			It->Settings.bOverride_ColorContrast = true;
+			It->Settings.ColorContrast = FVector4(1.0, 1.0, 1.0, 1.0);
+			It->Settings.bOverride_VignetteIntensity = true;
+			It->Settings.VignetteIntensity = 0.2f;
 		}
 		if (bMobile)
 		{

@@ -127,12 +127,12 @@ def road_mats():
     g = G("M_R_Road"); vc = g.n("VertexColor"); uv = g.n("TextureCoordinate"); wp = g.world(1); wet = g.sc("Wet", .62)
     a1, a2 = g.tex("AspA", "T_Asphalt_BC", g.mul(uv, g.f(1 / 3.0)), CL), g.tex("AspB", "T_Asphalt_BC", g.mul(g.add(uv, g.f(.37)), g.f(1 / 7.3)), CL); n1, n2 = g.tex("AspNA", "T_Asphalt_N", g.mul(uv, g.f(1 / 1.1)), NM), g.tex("AspNB", "T_Asphalt_N", g.mul(uv, g.f(1 / 3.0)), NM)
     m1, m2, m3 = [g.tex("Mac%d" % i, "T_Macro_M", g.mul(wp, g.f(1 / k)), MK) for i, k in enumerate((760.0, 2900.0, 11700.0))]
-    c = g.mul(g.lerp((a1, "RGB"), (a2, "RGB"), g.f(.45)), V3(g, .50, .51, .53)); c = g.mul(c, g.lerp(g.f(.80), g.f(1.18), (m3, "R")))
+    c = g.mul(g.lerp((a1, "RGB"), (a2, "RGB"), g.f(.45)), V3(g, 1.72, 1.80, 1.92)); c = g.mul(c, g.lerp(g.f(.84), g.f(1.16), (m3, "R")))
     patch = ramp(g, (m2, "B"), .60, .63); c = g.mul(c, g.lerp(g.f(1), g.f(.80), patch))
-    rub = g.mul(inv(g, ramp(g, g.n("Abs", {"": g.add((vc, "G"), g.f(-.20))}), .02, .16)), g.add(g.f(.45), g.mul((m1, "G"), g.f(.55)))); c = g.mul(c, g.lerp(g.f(1), g.f(.55), rub))
+    rub = g.mul(inv(g, ramp(g, g.n("Abs", {"": g.add((vc, "G"), g.f(-.20))}), .02, .16)), g.add(g.f(.45), g.mul((m1, "G"), g.f(.55)))); c = g.mul(c, g.lerp(g.f(1), g.f(.68), rub))
     dirt = g.mul(inv(g, ramp(g, (vc, "B"), .02, .42)), ramp(g, (m1, "R"), .25, .7)); c = g.lerp(c, V3(g, .105, .088, .064), g.mul(dirt, g.f(.55)))
     pn = g.add(g.add(g.mul((m2, "R"), g.f(.55)), g.mul((m1, "B"), g.f(.30))), g.mul(inv(g, (vc, "B")), g.f(.16))); pud = g.mul(ramp(g, pn, .53, .60), wet); damp = g.mul(ramp(g, pn, .30, .56), wet)
-    c = g.mul(c, g.lerp(g.f(1), g.f(.52), g.n("Max", {"A": damp, "B": pud}))); g.out(c, MP.MP_BASE_COLOR)
+    c = g.mul(c, g.lerp(g.f(1), g.f(.46), g.n("Max", {"A": damp, "B": pud}))); g.out(c, MP.MP_BASE_COLOR)
     r = g.lerp(g.f(.80), g.f(.62), rub); r = g.lerp(r, g.f(.34), damp); g.out(g.lerp(r, g.f(.035), pud), MP.MP_ROUGHNESS); g.out(g.f(.5), MP.MP_SPECULAR)
     nn = g.n("Normalize", {"VectorInput": g.add((n1, "RGB"), (n2, "RGB"))}); g.out(g.lerp(nn, V3(g, 0, 0, 1), g.n("Max", {"A": g.mul(damp, g.f(.45)), "B": g.mul(pud, g.f(.985))})), MP.MP_NORMAL); g.done(NAN)
     def simple(n, col, ro, me=0.0, wear=.0, sp_=.5):
@@ -149,10 +149,10 @@ def ground_mats():
         m1 = g.tex("MacroA", "T_Macro_M", g.mul(wp, g.f(1 / 2700.0)), MK); m2 = g.tex("MacroB", "T_Macro_M", g.mul(wp, g.f(1 / 14300.0)), MK); uL, uA = g.mul(wp, g.f(1 / 260.0)), g.mul(wp, g.f(1 / 500.0))
         la, lb = g.tex("LawnA", "T_Lawn_BC", uL, CL), g.tex("LawnB", "T_Lawn_BC", g.mul(wp, g.f(1 / 1370.0)), CL); lit = g.tex("Litter", "T_Litter_BC", g.mul(wp, g.f(1 / 260.0)), CL); soil = g.tex("Soil", "T_Soil_BC", g.mul(wp, g.f(1 / 260.0)), CL); asp = g.tex("Asphalt", "T_Asphalt_BC", uA, CL)
         nL, nA = g.tex("LawnN", "T_Lawn_N", uL, NM), g.tex("AsphaltN", "T_Asphalt_N", uA, NM); n1, n3 = (m1, "G"), (m1, "R")
-        lawn = g.mul(g.lerp((la, "RGB"), (lb, "RGB"), g.f(.4)), g.lerp(V3(g, .70, .80, .62), V3(g, 1.10, 1.02, .82), ramp(g, (m2, "G"), .25, .75))); so = (soil, "RGB")
+        lawn = g.mul(g.lerp((la, "RGB"), (lb, "RGB"), g.f(.4)), g.lerp(V3(g, 1.35, 1.75, 1.45), V3(g, 1.95, 2.10, 1.75), ramp(g, (m2, "G"), .25, .75))); so = (soil, "RGB")
         ws = ramp(g, g.add((wt, "G"), g.mul(n3, g.f(.5))), .5, .95); bare = g.mul(ramp(g, (m2, "R"), .58, .8), g.f(.4)); c = g.lerp(lawn, so, sat(g, g.add(g.mul(ws, g.f(.8)), bare)))
         wf = ramp(g, g.add((wt, "R"), g.mul(n3, g.f(.45))), .5, .95); c = g.lerp(c, g.lerp((lit, "RGB"), g.mul(lawn, g.f(.62)), g.mul(n1, g.f(.45))), wf); c = g.lerp(c, g.mul((pa, "RGB"), g.add(g.mul(n1, g.f(.35)), g.f(.82))), g.mul((pa, "A"), g.f(.9)))
-        ed = g.add(ds, g.mul(g.add(n3, g.f(-.5)), g.f(.8))); c = g.lerp(g.mul(so, g.f(.8)), c, ramp(g, ed, .45, 1.6)); rd = inv(g, ramp(g, ds, -.05, .05)); a = g.mul(g.mul((asp, "RGB"), V3(g, .47, .48, .50)), g.lerp(g.f(.82), g.f(1.16), ramp(g, (m2, "B"), .3, .7))); a = g.mul(a, g.lerp(g.f(1), V3(g, .80, .75, .65), g.mul(ramp(g, ds, -1.4, -.1), g.f(.6))))
+        ed = g.add(ds, g.mul(g.add(n3, g.f(-.5)), g.f(.8))); c = g.lerp(g.mul(so, g.f(.8)), c, ramp(g, ed, .45, 1.6)); rd = inv(g, ramp(g, ds, -.05, .05)); a = g.mul(g.mul((asp, "RGB"), V3(g, 1.66, 1.74, 1.86)), g.lerp(g.f(.84), g.f(1.16), ramp(g, (m2, "B"), .3, .7))); a = g.mul(a, g.lerp(g.f(1), V3(g, .80, .75, .65), g.mul(ramp(g, ds, -1.4, -.1), g.f(.6))))
         g.out(g.lerp(c, a, rd), MP.MP_BASE_COLOR); g.out(g.lerp(flat(g, (nL, "RGB"), 1.3), (nA, "RGB"), rd), MP.MP_NORMAL); g.out(g.lerp(g.f(.95), g.f(.72), rd), MP.MP_ROUGHNESS); g.out(g.f(.28), MP.MP_SPECULAR); g.done(NAN)
     g = G("M_C_Water", two_sided=True); p1 = g.n("Panner", {"Coordinate": g.world(900)}, speed_x=.010, speed_y=.006); p2 = g.n("Panner", {"Coordinate": g.world(390)}, speed_x=-.014, speed_y=.017); w = g.lerp((g.tex("W1", "T_Water_N", p1, NM), "RGB"), (g.tex("W2", "T_Water_N", p2, NM), "RGB"), g.f(.5)); g.out(flat(g, w, .25), MP.MP_NORMAL); g.out(V3(g, .010, .017, .012), MP.MP_BASE_COLOR); g.out(g.f(.04), MP.MP_ROUGHNESS); g.done()
 def prop_mats():
@@ -165,7 +165,7 @@ def prop_mats():
         g.done(NAN, INS)
     m("M_P_Wood", tx="T_P_Wood_BC", nm="T_P_Wood_N", us=1.2); m("M_P_Hay", tx="T_P_Hay_BC", nm="T_P_Hay_N", us=1.0); m("M_P_Rubber"); m("M_P_Plastic"); m("M_P_Lacquer", tx="T_P_Wood_BC", us=1.0); m("M_P_Skin"); m("M_P_Brass", (.72, .50, .20), .28, .95); m("M_P_Pad", (.012, .016, .024), .35); m("M_P_Glow", (.05, .42, 1.0), .4, glow=14.0)
     # 車
-    g = G("M_CarPaint", shading_model=S.MSM_CLEAR_COAT); col = g.vec("Color", .43, .006, .009, 1); fr = g.n("Fresnel", exponent=3.0, base_reflect_fraction=.0); g.out(g.lerp((col, ""), g.mul((col, ""), g.f(.45)), fr), MP.MP_BASE_COLOR); g.out(g.f(.55), MP.MP_METALLIC); g.out(g.f(.34), MP.MP_ROUGHNESS); [g.out(g.f(v_), getattr(MP, a_)) for a_, v_ in (("MP_CUSTOM_DATA0", 1.0), ("MP_CUSTOM_DATA1", .03)) if hasattr(MP, a_)]; g.done(NAN)
+    g = G("M_CarPaint", shading_model=S.MSM_CLEAR_COAT); col = g.vec("Color", .43, .006, .009, 1); fr = g.n("Fresnel", exponent=3.0, base_reflect_fraction=.0); g.out(g.lerp((col, ""), g.mul((col, ""), g.f(.45)), fr), MP.MP_BASE_COLOR); g.out(g.f(.18), MP.MP_METALLIC); g.out(g.f(.52), MP.MP_ROUGHNESS); [g.out(g.f(v_), getattr(MP, a_)) for a_, v_ in (("MP_CUSTOM_DATA0", 1.0), ("MP_CUSTOM_DATA1", .03)) if hasattr(MP, a_)]; g.done(NAN)
     def s(n, col, ro, me=0.0, spc=.5, em=None, glow=None):
         g = G(n); g.out(V3(g, *col), MP.MP_BASE_COLOR); g.out(g.f(ro), MP.MP_ROUGHNESS); g.out(g.f(me), MP.MP_METALLIC); g.out(g.f(spc), MP.MP_SPECULAR)
         if em: g.out(g.mul(V3(g, *em), g.add(g.f(glow[0]), g.mul(g.sc("Glow", 0), g.f(glow[1])))), MP.MP_EMISSIVE_COLOR)
@@ -249,7 +249,7 @@ def tree_mats():
         else: c = g.mul(c, g.add(g.mul(V3(g, .30, .34, .10), g.add(g.f(.5), (m, "R"))), g.f(0)))
         g.out(c, MP.MP_BASE_COLOR); g.out(g.f(.9 if b else .45), MP.MP_ROUGHNESS); wp = g.n("WorldPosition"); g.out(g.mul(V3(g, 1, .55, .1), g.mul(g.n("Sine", {"": g.add(g.mul(g.n("Time"), g.f(.35)), g.mul(g.add(ch(g, wp, "r"), ch(g, wp, "g")), g.f(1 / 900.0)))}, period=1.0), g.mul(g.mul((vc, "A"), (vc, "A")), g.f(5.0)))), MP.MP_WORLD_POSITION_OFFSET); g.done(NAN, INS)
     g = G("M_T_PalmLeaf", shading_model=S.MSM_TWO_SIDED_FOLIAGE, two_sided=True); vc = g.n("VertexColor"); c = g.mul(tint(g, vc), g.lerp(g.f(.8), g.f(1.15), g.n("PerInstanceRandom"))); g.out(c, MP.MP_BASE_COLOR); g.out(g.mul(c, V3(g, 1.1, 1.2, .5)), MP.MP_SUBSURFACE_COLOR); g.out(g.f(.45), MP.MP_ROUGHNESS); wind(g, g.f(1), 6.0); g.done(NAN, INS)
-    g = G("M_T_Grass", shading_model=S.MSM_TWO_SIDED_FOLIAGE, two_sided=True); vc = g.n("VertexColor"); c = g.mul(g.lerp(V3(g, .060, .105, .022), V3(g, .150, .165, .042), g.n("PerInstanceRandom")), tint(g, vc)); g.out(c, MP.MP_BASE_COLOR); g.out(g.mul(c, g.f(1.2)), MP.MP_SUBSURFACE_COLOR); g.out(g.f(.7), MP.MP_ROUGHNESS); g.out(g.f(.2), MP.MP_SPECULAR); wind(g, (vc, "A"), 2.0); g.done(INS)
+    g = G("M_T_Grass", shading_model=S.MSM_TWO_SIDED_FOLIAGE, two_sided=True); vc = g.n("VertexColor"); c = g.mul(g.lerp(V3(g, .085, .165, .035), V3(g, .190, .235, .065), g.n("PerInstanceRandom")), tint(g, vc)); g.out(c, MP.MP_BASE_COLOR); g.out(g.mul(c, g.f(1.2)), MP.MP_SUBSURFACE_COLOR); g.out(g.f(.7), MP.MP_ROUGHNESS); g.out(g.f(.2), MP.MP_SPECULAR); wind(g, (vc, "A"), 2.0); g.done(INS)
 SLOT.update(TBam="M_T_Bam", TPalmLeaf="M_T_PalmLeaf")
 def trees_build():
     """把內建素材的小枝（真的葉片模型）掛到樹枝上，合成 Nanite 樹"""
@@ -384,6 +384,7 @@ def main():
     ST_ = os.environ.get("NRSTAGE", "")
     if ST_ == "trees": step("TREES", trees_build); return
     if ST_ == "phone": step("M_WORLD", world_mats); step("M_ROAD", road_mats); step("M_GROUND", ground_mats); step("M_PROP", prop_mats); step("PHONE_MATS", phone_mats); step("PHONE_LEVEL", lambda: level(True)); status("PHONE_DONE"); dump(); return
+    if ST_ == "tune": step("M_ROAD", road_mats); step("M_GROUND", ground_mats); step("M_PROP", prop_mats); step("TREEMATS", tree_mats); status("TUNE_DONE"); dump(); return
     if ST_ == "level": step("LEVEL", level); status("LEVEL_DONE"); dump(); return
     if MODE in ("all", "mesh", "look"): step("TEXTURES", textures)
     if MODE in ("all", "look"): step("M_WORLD", world_mats); step("M_ROAD", road_mats); step("M_GROUND", ground_mats); step("M_PROP", prop_mats); step("TREEMATS", tree_mats)
