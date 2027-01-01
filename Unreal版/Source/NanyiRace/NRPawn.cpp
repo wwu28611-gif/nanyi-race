@@ -277,7 +277,7 @@ void ANRPawn::LoadSave()
 		if (Key == TEXT("dir")) { bBackDir = FCString::Atoi(*Value) != 0; }
 		else if (Key == TEXT("solo")) { bSolo = FCString::Atoi(*Value) != 0; }
 		else if (Key == TEXT("diff")) { Diff = FMath::Clamp(FCString::Atoi(*Value), 0, 2); }
-		else if (Key == TEXT("quality4")) { Quality = FMath::Clamp(FCString::Atoi(*Value), 0, 3); }
+		else if (Key == TEXT("quality5")) { Quality = FMath::Clamp(FCString::Atoi(*Value), 0, 3); }
 		else if (Key == TEXT("time")) { Tod = FMath::Clamp(FCString::Atoi(*Value), 0, 2); }
 		else if (Key == TEXT("rain")) { bRain = FCString::Atoi(*Value) != 0; }
 		else if (Key == TEXT("mute")) { bMute = FCString::Atoi(*Value) != 0; }
@@ -293,7 +293,7 @@ void ANRPawn::WriteSave()
 	{
 		return;
 	}
-	const FString Text = FString::Printf(TEXT("dir=%d\nsolo=%d\ndiff=%d\nquality4=%d\ntime=%d\nrain=%d\nmute=%d\ncam=%d\nbestgo=%.3f\nbestback=%.3f\n"),
+	const FString Text = FString::Printf(TEXT("dir=%d\nsolo=%d\ndiff=%d\nquality5=%d\ntime=%d\nrain=%d\nmute=%d\ncam=%d\nbestgo=%.3f\nbestback=%.3f\n"),
 		bBackDir ? 1 : 0, bSolo ? 1 : 0, Diff, Quality, Tod, bRain ? 1 : 0, bMute ? 1 : 0, CamMode, BestGo, BestBack);
 	FFileHelper::SaveStringToFile(Text, *SaveFile());
 }
@@ -821,16 +821,23 @@ void ANRPawn::ApplyQuality()
 	{
 		PC->ConsoleCommand(FString::Printf(TEXT("sg.%sQuality %d"), Group, Level), false);
 	}
-	// 低配和順暢把最貴的幾樣關掉：即時全域光、逐像素陰影頁、立體霧和雲
+	// 順暢用 Lumen Lite（全域光中級）加螢幕空間反射；低配才把即時全域光、逐像素陰影和雲都關掉
 	const int32 Percents[4] = { 50, 58, 67, 80 };
-	const bool bLumen = Quality >= 2;
+	const bool bLumen = Level >= 2;
 	const TCHAR* Names[] = { TEXT("r.Lumen.DiffuseIndirect.Allow"), TEXT("r.Lumen.Reflections.Allow"), TEXT("r.VolumetricFog"), TEXT("r.Shadow.Virtual.Enable") };
-	const int32 Values[] = { bLumen ? 1 : 0, bLumen ? 1 : 0, bLumen ? 1 : 0, Quality >= 1 ? 1 : 0 };
+	const int32 Values[] = { Level >= 1 ? 1 : 0, bLumen ? 1 : 0, bLumen ? 1 : 0, Level >= 1 ? 1 : 0 };
 	for (int32 Index = 0; Index < static_cast<int32>(UE_ARRAY_COUNT(Names)); ++Index)
 	{
 		PC->ConsoleCommand(FString::Printf(TEXT("%s %d"), Names[Index], Values[Index]), false);
 	}
 	PC->ConsoleCommand(FString::Printf(TEXT("r.VolumetricCloud %d"), Quality >= 1 ? 1 : 0), false);
+	// 這幾項寫在設定檔會蓋過畫質分級，選低也降不下來，所以改在這裡照等級給
+	const TCHAR* TierNames[] = { TEXT("r.VolumetricCloud.ViewRaySampleMaxCount"), TEXT("r.Lumen.Reflections.DownsampleFactor"), TEXT("r.Shadow.Virtual.SMRT.RayCountDirectional"), TEXT("r.Streaming.PoolSize") };
+	const int32 TierValues[][4] = { { 64, 96, 160, 384 }, { 2, 2, 2, 1 }, { 1, 3, 4, 6 }, { 1000, 1800, 2600, 4000 } };
+	for (int32 Index = 0; Index < static_cast<int32>(UE_ARRAY_COUNT(TierNames)); ++Index)
+	{
+		PC->ConsoleCommand(FString::Printf(TEXT("%s %d"), TierNames[Index], TierValues[Index][Level]), false);
+	}
 	// 掉幀時自動降解析度，穩在 60 格
 	PC->ConsoleCommand(FString::Printf(TEXT("r.ScreenPercentage %d"), Percents[Level]), false);
 	PC->ConsoleCommand(FString::Printf(TEXT("r.DynamicRes.MaxScreenPercentage %d"), Percents[Level]), false);
@@ -902,6 +909,14 @@ void ANRPawn::ApplyLook()
 		It->Settings.bOverride_AutoExposureMaxBrightness = true;
 		It->Settings.AutoExposureMinBrightness = Look.MinEV - (bRain ? 1.f : 0.f);
 		It->Settings.AutoExposureMaxBrightness = Look.MaxEV;
+		if (!bMobile)
+		{
+			// 像眼睛一樣慢慢適應，轉彎時畫面不會忽明忽暗
+			It->Settings.bOverride_AutoExposureSpeedUp = true;
+			It->Settings.bOverride_AutoExposureSpeedDown = true;
+			It->Settings.AutoExposureSpeedUp = 1.2f;
+			It->Settings.AutoExposureSpeedDown = 0.8f;
+		}
 		if (bMobile)
 		{
 			// 固定曝光：省下每格量亮度，也不會忽明忽暗
