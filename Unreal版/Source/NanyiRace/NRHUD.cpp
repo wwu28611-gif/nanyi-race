@@ -86,11 +86,11 @@ void ANRHUD::DrawHUD()
 	switch (Pawn->GetScreen())
 	{
 	case ENRScreen::Menu:
-		DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.42f), 0.f, 0.f, 760.f * U, H);
+		DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.42f), 0.f, 0.f, (Pawn->IsTouch() ? 1330.f : 760.f) * U, H);
 		Write(TEXT("南藝賽車大賽"), 84.f * U, 120.f * U, 50.f, Paper);
 		DrawRect(Red, 90.f * U, 214.f * U, 120.f * U, 6.f * U);
 		DrawRows(*Pawn, 84.f * U, 270.f * U, 580.f * U);
-		Write(TEXT("↑↓ 選擇　←→ 切換　Enter 確定　滑鼠和手把也可以"), 88.f * U, H - 96.f * U, 13.f, Dim, false, false);
+		Write(Pawn->IsTouch() ? TEXT("點一下切換") : TEXT("↑↓ 選擇　←→ 切換　Enter 確定　滑鼠和手把也可以"), 88.f * U, H - 96.f * U, 13.f, Dim, false, false);
 		Write(TEXT("地圖 © OpenStreetMap 貢獻者　汽車模型 Car Concept，Eric Chadwick／DGG，CC BY 4.0　非校方官方作品"), 88.f * U, H - 62.f * U, 10.f, Dim, false, false);
 		break;
 	case ENRScreen::Race:
@@ -101,6 +101,11 @@ void ANRHUD::DrawHUD()
 		DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.55f), 0.f, 0.f, W, H);
 		Write(TEXT("暫停"), W * 0.5f, 210.f * U, 42.f, Paper, true);
 		DrawRows(*Pawn, W * 0.5f - 280.f * U, 330.f * U, 560.f * U);
+		if (Pawn->IsTouch())
+		{
+			Write(TEXT("自動加油門。過彎按方向加甩尾，甩完放開方向再點一下甩尾有小噴"), W * 0.5f, H - 200.f * U, 16.f, Paper, true, false);
+			break;
+		}
 		Write(TEXT("↑ 油門　↓ 煞車　←→ 轉彎　Shift 甩尾　空白鍵 氮氣"), W * 0.5f, H - 250.f * U, 15.f, Paper, true, false);
 		Write(TEXT("甩完尾馬上再按一次 ↑ 有小噴　C 視角　R 回賽道　F3 顯示幀數"), W * 0.5f, H - 215.f * U, 15.f, Paper, true, false);
 		Write(TEXT("手把：RT 油門　LT 煞車　RB 甩尾　A 氮氣　X 回賽道　Y 視角"), W * 0.5f, H - 180.f * U, 15.f, Dim, true, false);
@@ -119,18 +124,28 @@ void ANRHUD::DrawRows(const ANRPawn& Pawn, float X, float Y, float Width)
 {
 	using namespace NRHUDDetail;
 	const float U = Unit;
-	const float High = 66.f * U;
 	const TArray<FNRRow>& Rows = Pawn.GetRows();
+	// 觸控用兩欄、每列高一點，手指才按得準
+	const bool bTouch = Pawn.IsTouch();
+	const float High = (bTouch ? 112.f : 66.f) * U;
+	const float Gap = (bTouch ? 14.f : 8.f) * U;
+	const int32 Tall = bTouch ? (Rows.Num() + 1) / 2 : Rows.Num();
+	if (bTouch && Pawn.GetScreen() != ENRScreen::Menu)
+	{
+		X = (Canvas->ClipX - Width * 2.f - Gap) * 0.5f;
+	}
 	for (int32 Index = 0; Index < Rows.Num(); ++Index)
 	{
 		const bool bPick = Index == Pawn.GetSelected();
-		const float Top = Y + Index * (High + 8.f * U);
-		DrawRect(bPick ? Red : Ink, X, Top, Width, High);
-		RowBoxes.Add(FVector4(X, Top, Width, High));
-		Write(Rows[Index].Label, X + 24.f * U, Top + 16.f * U, 20.f, Paper);
+		const float Top = Y + (Index % Tall) * (High + Gap);
+		const float Side = X + (Index / Tall) * (Width + Gap);
+		const float Pad = (High - 66.f * U) * 0.5f;
+		DrawRect(bPick && !bTouch ? Red : bTouch && Index == 0 ? Red : Ink, Side, Top, Width, High);
+		RowBoxes.Add(FVector4(Side, Top, Width, High));
+		Write(Rows[Index].Label, Side + 24.f * U, Top + Pad + 16.f * U, 20.f, Paper);
 		if (!Rows[Index].Value.IsEmpty())
 		{
-			Write(FString::Printf(TEXT("‹  %s  ›"), *Rows[Index].Value), X + Width * 0.66f, Top + 17.f * U, 19.f, bPick ? Paper : Dim, true);
+			Write(FString::Printf(TEXT("‹  %s  ›"), *Rows[Index].Value), Side + Width * 0.66f, Top + Pad + 17.f * U, 19.f, bPick || bTouch ? Paper : Dim, true);
 		}
 	}
 }
@@ -161,9 +176,11 @@ void ANRHUD::DrawRace(const ANRPawn& Pawn)
 
 	// 右下：速度、氮氣
 	const int32 Speed = FMath::RoundToInt32(Car.V() * 3.6 * 1.25);
-	Write(FString::FromInt(Speed), W - 210.f * U, H - 230.f * U, 74.f, Paper, true);
-	Write(TEXT("km/h"), W - 88.f * U, H - 140.f * U, 16.f, Dim, true);
-	const float BarX = W - 360.f * U;
+	const bool bTouch = Pawn.IsTouch();
+	const float SpeedX = bTouch ? W * 0.5f : W - 210.f * U;
+	Write(FString::FromInt(Speed), SpeedX, H - 230.f * U, 74.f, Paper, true);
+	Write(TEXT("km/h"), SpeedX + 122.f * U, H - 140.f * U, 16.f, Dim, true);
+	const float BarX = bTouch ? W * 0.5f - 150.f * U : W - 360.f * U;
 	const float BarY = H - 92.f * U;
 	const float BarW = 300.f * U;
 	for (int32 Can = 0; Can < 2; ++Can)
@@ -174,8 +191,25 @@ void ANRHUD::DrawRace(const ANRPawn& Pawn)
 		DrawRect(Ink, X, BarY, Wide, 18.f * U);
 		DrawRect(Car.Nt > 0.0 ? Blue : Fill >= 1.f ? Gold : FLinearColor(0.75f, 0.30f, 0.05f, 1.f), X, BarY, Wide * Fill, 18.f * U);
 	}
-	const FString Hint = Sim.Phase == NRSim::PhCount ? TEXT("倒數到 0 的瞬間按 ↑，有完美起步") : Car.Win > 0.0 ? TEXT("再按一次 ↑ 小噴") : Car.N >= 1.0 && Car.Nt <= 0.0 ? TEXT("空白鍵　氮氣") : TEXT("");
+	const FString Hint = Sim.Phase == NRSim::PhCount ? (bTouch ? TEXT("倒數到 0 的瞬間按氮氣，有完美起步") : TEXT("倒數到 0 的瞬間按 ↑，有完美起步")) : Car.Win > 0.0 ? (bTouch ? TEXT("放開方向，再點甩尾　小噴") : TEXT("再按一次 ↑ 小噴")) : Car.N >= 1.0 && Car.Nt <= 0.0 && !bTouch ? TEXT("空白鍵　氮氣") : TEXT("");
 	Write(Hint, BarX + BarW * 0.5f, H - 62.f * U, 14.f, Car.Win > 0.0 ? Gold : Paper, true);
+
+	// 觸控按鈕
+	if (bTouch && !Pawn.IsShooting())
+	{
+		for (int32 Index = 0; Index < static_cast<int32>(ENRPad::Num); ++Index)
+		{
+			const FNRPad Pad = ANRPawn::GetPad(Index, W, H);
+			const bool bDown = Pawn.IsPadDown(Index);
+			const bool bReady = Index == static_cast<int32>(ENRPad::Nitro) && Car.N >= 1.0 && Car.Nt <= 0.0;
+			const FLinearColor Fill = bDown ? FLinearColor(1.f, 1.f, 1.f, 0.38f) : bReady ? FLinearColor(0.75f, 0.30f, 0.05f, 0.62f) : FLinearColor(0.f, 0.f, 0.f, 0.34f);
+			FCanvasNGonItem Disc(Pad.Center, FVector2D(Pad.Radius, Pad.Radius), 36, Fill);
+			Disc.BlendMode = SE_BLEND_Translucent;
+			Canvas->DrawItem(Disc);
+			const float Size = Pad.Radius / U * 0.30f;
+			Write(Pad.Label, static_cast<float>(Pad.Center.X), static_cast<float>(Pad.Center.Y) - Size * U * 0.92f, Size, Paper, true);
+		}
+	}
 
 	// 中間：甩尾角度、提示、景點、倒數
 	if (Car.Dr && Car.DrT > 0.25 && Sim.Phase == NRSim::PhRace)

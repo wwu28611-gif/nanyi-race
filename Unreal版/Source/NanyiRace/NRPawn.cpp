@@ -17,11 +17,13 @@
 #include "Engine/PostProcessVolume.h"
 #include "Engine/SkyLight.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/Texture2D.h"
 #include "Engine/StaticMeshActor.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/FileManager.h"
+#include "HAL/PlatformMemory.h"
 #include "HAL/PlatformTime.h"
 #include "InputCoreTypes.h"
 #include "Kismet/KismetSystemLibrary.h"
@@ -169,6 +171,15 @@ void ANRPawn::BeginPlay()
 	bPerf = FParse::Param(Command, TEXT("NRPerf"));
 	bBot = bShots || bPerf || FParse::Param(Command, TEXT("NRBot"));
 	bShowFps = FParse::Param(Command, TEXT("NRFps"));
+#if PLATFORM_ANDROID || PLATFORM_IOS
+	bTouch = true;
+	bMobile = true;
+	// 記憶體 4GB 以下的手機先用低配，玩家之後可以自己調高
+	Quality = FPlatformMemory::GetPhysicalGBRam() <= 4 ? 0 : 1;
+#else
+	bTouch = FParse::Param(Command, TEXT("NRTouch"));
+	bMobile = bTouch;
+#endif
 
 	LoadSave();
 	FString DirText;
@@ -786,6 +797,24 @@ void ANRPawn::ApplyQuality()
 		return;
 	}
 	const int32 Level = FMath::Clamp(Quality, 0, 3);
+	if (bMobile)
+	{
+		// 手機：沒有 Lumen 和 Nanite，主要靠解析度、陰影和後製來調
+		const int32 Scale[4] = { 55, 70, 85, 100 };
+		const TCHAR* Parts[] = { TEXT("ViewDistance"), TEXT("Shadow"), TEXT("PostProcess"), TEXT("Texture"), TEXT("Effects"), TEXT("Foliage"), TEXT("Shading") };
+		for (const TCHAR* Part : Parts)
+		{
+			PC->ConsoleCommand(FString::Printf(TEXT("sg.%sQuality %d"), Part, Level), false);
+		}
+		PC->ConsoleCommand(FString::Printf(TEXT("r.ShadowQuality %d"), Level == 0 ? 0 : 2), false);
+		PC->ConsoleCommand(FString::Printf(TEXT("r.BloomQuality %d"), Level == 0 ? 0 : 1), false);
+		PC->ConsoleCommand(TEXT("r.MotionBlurQuality 0"), false);
+		PC->ConsoleCommand(TEXT("t.MaxFPS 60"), false);
+		ResPercent = Scale[Level];
+		ResWait = 4.f;
+		PC->ConsoleCommand(FString::Printf(TEXT("r.ScreenPercentage %d"), ResPercent), false);
+		return;
+	}
 	const TCHAR* Groups[] = { TEXT("ViewDistance"), TEXT("AntiAliasing"), TEXT("Shadow"), TEXT("GlobalIllumination"), TEXT("Reflection"), TEXT("PostProcess"), TEXT("Texture"), TEXT("Effects"), TEXT("Foliage"), TEXT("Shading") };
 	for (const TCHAR* Group : Groups)
 	{
@@ -835,7 +864,13 @@ void ANRPawn::ApplyLook()
 		{ -19.0, 62.0, 8.0f, 4300.f, 1.25f, 0.010f, 0.0f, 4.0f },
 		{ -42.0, 20.0, 0.12f, 9500.f, 1.6f, 0.008f, -2.2f, 1.6f },
 	};
-	const FLook& Look = Looks[FMath::Clamp(Tod, 0, 2)];
+	// 手機的天空是照片，太陽方向和曝光要配合它
+	const FLook Phone[3] = {
+		{ -35.0, -38.9, 5.0f, 5800.f, 1.0f, 0.005f, 0.f, 0.f },
+		{ -16.0, -28.8, 5.5f, 3900.f, 1.0f, 0.008f, 0.f, 0.f },
+		{ -43.0, -51.3, 0.35f, 9000.f, 1.0f, 0.007f, 0.f, 0.f },
+	};
+	const FLook& Look = bMobile ? Phone[FMath::Clamp(Tod, 0, 2)] : Looks[FMath::Clamp(Tod, 0, 2)];
 	const bool bNight = Tod == 2;
 	for (TActorIterator<ADirectionalLight> It(World); It; ++It)
 	{
@@ -866,6 +901,17 @@ void ANRPawn::ApplyLook()
 		It->Settings.bOverride_AutoExposureMaxBrightness = true;
 		It->Settings.AutoExposureMinBrightness = Look.MinEV - (bRain ? 1.f : 0.f);
 		It->Settings.AutoExposureMaxBrightness = Look.MaxEV;
+		if (bMobile)
+		{
+			// 固定曝光：省下每格量亮度，也不會忽明忽暗
+			const float Bias[3] = { 0.2f, 0.3f, 2.2f };
+			It->Settings.bOverride_AutoExposureMethod = true;
+			It->Settings.AutoExposureMethod = EAutoExposureMethod::AEM_Manual;
+			It->Settings.bOverride_AutoExposureApplyPhysicalCameraExposure = true;
+			It->Settings.AutoExposureApplyPhysicalCameraExposure = false;
+			It->Settings.bOverride_AutoExposureBias = true;
+			It->Settings.AutoExposureBias = Bias[FMath::Clamp(Tod, 0, 2)] + (bRain ? 0.5f : 0.f);
+		}
 	}
 
 	// 有「Wet」的是路面、有「Lamp」的是路燈，只有第一次要找
@@ -885,6 +931,11 @@ void ANRPawn::ApplyLook()
 				float Value = 0.f;
 				if (!Material)
 				{
+					continue;
+				}
+				if (Material->GetScalarParameterValue(FHashedMaterialParameterInfo(FName(TEXT("SkyBright"))), Value))
+				{
+					SkyMat = Part->CreateAndSetMaterialInstanceDynamic(Index);
 					continue;
 				}
 				if (Material->GetScalarParameterValue(FHashedMaterialParameterInfo(FName(TEXT("Wet"))), Value))
@@ -913,6 +964,29 @@ void ANRPawn::ApplyLook()
 		}
 	}
 
+	if (SkyMat)
+	{
+		const TCHAR* Skies[3] = { TEXT("/Game/Race/Tex/T_Sky_day_BC.T_Sky_day_BC"), TEXT("/Game/Race/Tex/T_Sky_dusk_BC.T_Sky_dusk_BC"), TEXT("/Game/Race/Tex/T_Sky_night_BC.T_Sky_night_BC") };
+		const float Bright[3] = { 1.3f, 1.0f, 0.10f };
+		const int32 Pick = FMath::Clamp(Tod, 0, 2);
+		if (UTexture2D* Sky = LoadObject<UTexture2D>(nullptr, Skies[Pick], nullptr, LOAD_NoWarn | LOAD_Quiet))
+		{
+			SkyMat->SetTextureParameterValue(TEXT("Sky"), Sky);
+		}
+		SkyMat->SetScalarParameterValue(TEXT("SkyBright"), Bright[Pick] * (bRain ? 0.7f : 1.f));
+		SkyMat->SetScalarParameterValue(TEXT("SkyGrey"), bRain ? 0.8f : 0.f);
+	}
+	if (bMobile)
+	{
+		for (TActorIterator<ASkyLight> It(World); It; ++It)
+		{
+			if (USkyLightComponent* Light = It->GetLightComponent())
+			{
+				Light->RecaptureSky();
+			}
+		}
+	}
+
 	// 玩家車頭燈：晚上或下雨才開
 	if (HeadLights.Num() == 0 && CarBase.Num() > 0)
 	{
@@ -927,7 +1001,7 @@ void ANRPawn::ApplyLook()
 			Light->SetAttenuationRadius(6500.f);
 			Light->SetInnerConeAngle(11.f);
 			Light->SetOuterConeAngle(30.f);
-			Light->SetCastShadows(Side > 0); // 一盞有影子就夠，省一半
+			Light->SetCastShadows(!bMobile && Side > 0); // 一盞有影子就夠，省一半
 			Light->RegisterComponent();
 			HeadLights.Add(Light);
 		}
@@ -942,19 +1016,20 @@ void ANRPawn::ApplyLook()
 	{
 		if (UStaticMesh* Mesh = FindMesh(TEXT("/Game/Race/FX/SM_Puff.SM_Puff")))
 		{
-			RainPos.SetNum(RainNum);
+			const int32 Drops = bMobile ? 220 : RainNum;
+			RainPos.SetNum(Drops);
 			for (FVector& Pos : RainPos)
 			{
 				Pos = FVector(FMath::FRandRange(-1800.0, 1800.0), FMath::FRandRange(-1800.0, 1800.0), FMath::FRandRange(-500.0, 1100.0));
 			}
-			RainTransforms.Init(FTransform(FQuat::Identity, FVector(0.0, 0.0, -100000.0), FVector(0.001)), RainNum);
+			RainTransforms.Init(FTransform(FQuat::Identity, FVector(0.0, 0.0, -100000.0), FVector(0.001)), Drops);
 			RainMesh = AddInstanced(Mesh, false, 3);
 			RainMesh->AddInstances(RainTransforms, false, true);
-			for (int32 Index = 0; Index < RainNum; ++Index)
+			for (int32 Index = 0; Index < Drops; ++Index)
 			{
 				RainMesh->SetCustomDataValue(Index, 0, 0.30f, false);
 				RainMesh->SetCustomDataValue(Index, 1, 0.f, false);
-				RainMesh->SetCustomDataValue(Index, 2, 0.f, Index == RainNum - 1);
+				RainMesh->SetCustomDataValue(Index, 2, 0.f, Index == Drops - 1);
 			}
 		}
 	}
@@ -992,6 +1067,96 @@ void ANRPawn::DrawRain(float DeltaSeconds)
 	RainMesh->BatchUpdateInstancesTransforms(0, RainTransforms, true, true, true);
 }
 
+FNRPad ANRPawn::GetPad(int32 Index, float Width, float Height)
+{
+	const float U = FMath::Max(0.45f, Height / 1080.f);
+	struct FPlace
+	{
+		float X; // 負的從右邊算
+		float Y; // 負的從下面算
+		float R;
+		const TCHAR* Label;
+	};
+	static const FPlace Places[] = {
+		{ 210.f, -200.f, 135.f, TEXT("左") }, { 510.f, -200.f, 135.f, TEXT("右") },
+		{ -210.f, -210.f, 155.f, TEXT("甩尾") }, { -505.f, -185.f, 115.f, TEXT("氮氣") }, { -190.f, -500.f, 100.f, TEXT("煞車") },
+		{ -700.f, 78.f, 56.f, TEXT("回") }, { -560.f, 78.f, 56.f, TEXT("鏡") }, { -420.f, 78.f, 56.f, TEXT("停") },
+	};
+	const FPlace& Place = Places[FMath::Clamp(Index, 0, static_cast<int32>(UE_ARRAY_COUNT(Places)) - 1)];
+	FNRPad Pad;
+	Pad.Center.X = Place.X < 0.f ? Width + Place.X * U : Place.X * U;
+	Pad.Center.Y = Place.Y < 0.f ? Height + Place.Y * U : Place.Y * U;
+	Pad.Radius = Place.R * U;
+	Pad.Label = Place.Label;
+	return Pad;
+}
+
+void ANRPawn::ReadTouch(APlayerController* PC)
+{
+	constexpr int32 PadNum = static_cast<int32>(ENRPad::Num);
+	for (int32 Index = 0; Index < PadNum; ++Index)
+	{
+		bPadWas[Index] = bPadNow[Index];
+		bPadNow[Index] = false;
+	}
+	TapAt = FVector2D(-1.0, -1.0);
+	int32 Width = 0;
+	int32 Height = 0;
+	PC->GetViewportSize(Width, Height);
+	if (Width <= 0 || Height <= 0)
+	{
+		return;
+	}
+	bool bAny = false;
+	for (int32 Finger = 0; Finger < 10; ++Finger)
+	{
+		float X = 0.f;
+		float Y = 0.f;
+		bool bDown = false;
+		PC->GetInputTouchState(static_cast<ETouchIndex::Type>(Finger), X, Y, bDown);
+		if (!bDown)
+		{
+			continue;
+		}
+		bAny = true;
+		if (!bTapWas)
+		{
+			TapAt = FVector2D(X, Y);
+		}
+		for (int32 Index = 0; Index < PadNum; ++Index)
+		{
+			const FNRPad Pad = GetPad(Index, static_cast<float>(Width), static_cast<float>(Height));
+			if (FVector2D::Distance(Pad.Center, FVector2D(X, Y)) < Pad.Radius * 1.15)
+			{
+				bPadNow[Index] = true; // 範圍比畫出來的大一點，比較好按
+				break;
+			}
+		}
+	}
+	bTapWas = bAny;
+}
+
+// 手機跑不到 45 格就自己把解析度往下調，一次一點，最低 40%
+void ANRPawn::TuneResolution(float DeltaSeconds)
+{
+	if (!bMobile || Screen != ENRScreen::Race)
+	{
+		return;
+	}
+	ResWait -= DeltaSeconds;
+	if (ResWait > 0.f)
+	{
+		return;
+	}
+	ResWait = 3.f;
+	APlayerController* PC = GetPC();
+	if (PC && Fps < 45.f && ResPercent > 40)
+	{
+		ResPercent = FMath::Max(40, ResPercent - 7);
+		PC->ConsoleCommand(FString::Printf(TEXT("r.ScreenPercentage %d"), ResPercent), false);
+	}
+}
+
 void ANRPawn::ReadInput()
 {
 	APlayerController* PC = GetPC();
@@ -1002,6 +1167,10 @@ void ANRPawn::ReadInput()
 	if (PC->WasInputKeyJustPressed(EKeys::F3))
 	{
 		bShowFps = !bShowFps;
+	}
+	if (bTouch)
+	{
+		ReadTouch(PC);
 	}
 	if (Screen == ENRScreen::Race)
 	{
@@ -1059,6 +1228,16 @@ void ANRPawn::MenuInput(APlayerController* PC)
 		}
 		LastMouse = Mouse;
 	}
+	if (bTouch && Hud && TapAt.X >= 0.0)
+	{
+		const int32 Hit = Hud->RowAt(static_cast<float>(TapAt.X), static_cast<float>(TapAt.Y));
+		if (Hit != INDEX_NONE && Hit < Rows.Num())
+		{
+			Selected = Hit;
+			Activate(Rows[Hit].Item, 0);
+			return;
+		}
+	}
 	if (Right != 0)
 	{
 		Activate(Rows[Selected].Item, Right);
@@ -1069,7 +1248,7 @@ void ANRPawn::MenuInput(APlayerController* PC)
 		Activate(Rows[Selected].Item, 0);
 		return;
 	}
-	const bool bEscape = PC->WasInputKeyJustPressed(EKeys::Escape) || PC->WasInputKeyJustPressed(EKeys::P) || PC->WasInputKeyJustPressed(EKeys::Gamepad_Special_Right);
+	const bool bEscape = PC->WasInputKeyJustPressed(EKeys::Escape) || PC->WasInputKeyJustPressed(EKeys::Android_Back) || PC->WasInputKeyJustPressed(EKeys::P) || PC->WasInputKeyJustPressed(EKeys::Gamepad_Special_Right);
 	if (bEscape && Screen == ENRScreen::Pause)
 	{
 		SetScreen(ENRScreen::Race);
@@ -1118,6 +1297,28 @@ void ANRPawn::RaceInput(APlayerController* PC)
 	Key.bDn = Held({ EKeys::Down, EKeys::S }) || Brake > 0.15f;
 	Key.bDr = Held({ EKeys::LeftShift, EKeys::RightShift, EKeys::J, EKeys::Gamepad_RightShoulder, EKeys::Gamepad_FaceButton_Right });
 
+	auto PadHeld = [this](ENRPad Pad) { return bPadNow[static_cast<int32>(Pad)]; };
+	auto PadTap = [this](ENRPad Pad) { return bPadNow[static_cast<int32>(Pad)] && !bPadWas[static_cast<int32>(Pad)]; };
+	if (bTouch)
+	{
+		// 觸控自動加油門，只要管方向、甩尾、氮氣、煞車
+		Key.L = FMath::Max(Key.L, PadHeld(ENRPad::Left) ? 1.0 : 0.0);
+		Key.R = FMath::Max(Key.R, PadHeld(ENRPad::Right) ? 1.0 : 0.0);
+		Key.bDn = Key.bDn || PadHeld(ENRPad::Brake);
+		Key.bUp = Key.bUp || !Key.bDn;
+		Key.bDr = Key.bDr || PadHeld(ENRPad::Drift);
+		if (PadTap(ENRPad::Drift) && Sim->E[0].Win > 0.0 && Key.L + Key.R < 0.5)
+		{
+			Sim->GasTap(); // 甩完放手再點一下甩尾，就是小噴
+		}
+		if (PadTap(ENRPad::Nitro))
+		{
+			if (Sim->Phase == NRSim::PhCount) { Sim->GasTap(); }
+			else { Sim->UseN(); }
+		}
+		if (PadTap(ENRPad::Reset)) { Sim->Reset(); }
+		if (PadTap(ENRPad::View)) { NextCamera(); }
+	}
 	const bool bPadGas = Gas > 0.5f && PadUp <= 0.5f;
 	PadUp = Gas;
 	if (bPadGas || Pressed({ EKeys::Up, EKeys::W }))
@@ -1136,7 +1337,7 @@ void ANRPawn::RaceInput(APlayerController* PC)
 	{
 		NextCamera();
 	}
-	if (Pressed({ EKeys::Escape, EKeys::P, EKeys::Gamepad_Special_Right }) && (Sim->Phase == NRSim::PhRace || Sim->Phase == NRSim::PhCount))
+	if ((Pressed({ EKeys::Escape, EKeys::P, EKeys::Gamepad_Special_Right, EKeys::Android_Back }) || (bTouch && PadTap(ENRPad::Pause))) && (Sim->Phase == NRSim::PhRace || Sim->Phase == NRSim::PhCount))
 	{
 		Key = NRSim::FInput();
 		SetScreen(ENRScreen::Pause);
@@ -1220,6 +1421,7 @@ void ANRPawn::Tick(float DeltaSeconds)
 	DrawCamera(View[0], Moving);
 	DrawFx(Moving);
 	DrawRain(Moving);
+	TuneResolution(Delta);
 	DrawSound(View[0]);
 
 	if (bShots)

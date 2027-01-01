@@ -24,6 +24,16 @@ namespace NRSim
 enum class ENRScreen : uint8 { Menu, Race, Pause, Result };
 enum class ENRItem : uint8 { Go, Dir, Mode, Diff, Time, Rain, Quality, Sound, Quit, Resume, Restart, Home };
 
+// 觸控按鈕。順序就是編號
+enum class ENRPad : uint8 { Left, Right, Drift, Nitro, Brake, Reset, View, Pause, Num };
+
+struct FNRPad
+{
+	FVector2D Center = FVector2D::ZeroVector;
+	float Radius = 0.f;
+	const TCHAR* Label = TEXT("");
+};
+
 struct FNRRow
 {
 	ENRItem Item = ENRItem::Go;
@@ -86,6 +96,9 @@ public:
 	bool IsShooting() const { return bShots; }
 	float GetFps() const { return Fps; }
 	bool ShowFps() const { return bShowFps; }
+	bool IsTouch() const { return bTouch; }
+	bool IsPadDown(int32 Index) const { return bPadNow[Index]; }
+	static FNRPad GetPad(int32 Index, float Width, float Height);
 	static FLinearColor CarColor(int32 Index);
 
 	// 模擬裡發生的事
@@ -120,6 +133,8 @@ private:
 	void MenuInput(APlayerController* PC);
 	void RaceInput(APlayerController* PC);
 	void NextCamera();
+	void ReadTouch(APlayerController* PC);
+	void TuneResolution(float DeltaSeconds);
 	void DrawCar(const NRSim::FCar& Car, int32 Index, float DeltaSeconds);
 	void DrawObstacles(float DeltaSeconds);
 	void DrawFx(float DeltaSeconds);
@@ -226,6 +241,15 @@ private:
 	int32 NextSkid = 0;
 	FNRSkid Skids[4][2];
 
+	bool bTouch = false;
+	bool bMobile = false;
+	bool bPadNow[static_cast<int32>(ENRPad::Num)] = {};
+	bool bPadWas[static_cast<int32>(ENRPad::Num)] = {};
+	bool bTapWas = false;
+	FVector2D TapAt = FVector2D(-1.0, -1.0); // 這一格剛按下的位置，沒有就是負的
+	int32 ResPercent = 100;
+	float ResWait = 0.f;
+	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> SkyMat;
 	float PadUp = 0.f;
 	bool bPadMode = false;
 	bool bStickHeld = false;

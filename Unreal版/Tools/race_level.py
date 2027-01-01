@@ -12,6 +12,7 @@ eal, mel = unreal.EditorAssetLibrary, unreal.MaterialEditingLibrary
 tools = unreal.AssetToolsHelpers.get_asset_tools()
 rep = {"mode": MODE, "steps": [], "errors": [], "meshes": {}}
 T, MA, ME, MAP = "/Game/Race/Tex", "/Game/Race/Mat", "/Game/Race/Mesh", "/Game/Race/Maps/Race"
+MAPM = "/Game/Race/Maps/RaceM"   # 手機用
 def status(s):
     unreal.log("NR_STATUS " + s)
     with open(os.path.join(OUT, "status.txt"), "w", encoding="utf-8") as f: f.write(s)
@@ -59,7 +60,8 @@ class G:
     def sc(s, n, v): return s.n("ScalarParameter", parameter_name=n, default_value=v)
     def vec(s, n, *v): return s.n("VectorParameter", parameter_name=n, default_value=unreal.LinearColor(*v))
     def tex(s, name, t, uv, st):
-        return s.n("TextureSampleParameter2D", {"UVs": uv}, parameter_name=name, texture=unreal.load_asset(T + "/" + t), sampler_type=st)
+        clamp = t.startswith(("T_CSdf", "T_CWt", "T_CPaint", "T_P_Puff")); mode = unreal.SamplerSourceMode
+        return s.n("TextureSampleParameter2D", {"UVs": uv}, parameter_name=name, texture=unreal.load_asset(T + "/" + t), sampler_type=st, sampler_source=mode.SSM_CLAMP_WORLD_GROUP_SETTINGS if clamp else mode.SSM_WRAP_WORLD_GROUP_SETTINGS)
     def out(s, src, prop):
         src, o = src if isinstance(src, tuple) else (src, "")
         if not mel.connect_material_property(src, o, prop): err("%s out %s" % (s.p, prop))
@@ -281,7 +283,33 @@ def trees_build():
         GA.copy_mesh_to_static_mesh(d, t, o, unreal.GeometryScriptMeshWriteLOD())
         q = t.get_editor_property("nanite_settings"); sp(q, "enabled", True); sp(q, "preserve_area", True, True); sp(q, "shape_preservation", unreal.NaniteShapePreservation.PRESERVE_AREA, True) if hasattr(unreal, "NaniteShapePreservation") else None; sp(t, "nanite_settings", q); eal.save_asset(dst, False); st[n] = [len(L), [m.get_name() if m else None for m in mats], [round(v) for v in t.get_bounding_box().max.to_tuple()]]; rep["trees"] = st; dump()
     if os.path.exists(more): os.remove(more)
-def level():
+def phone_mats():
+    """手機沒有 Lumen、Nanite、虛擬貼圖：天空用照片，樹皮用普通貼圖"""
+    C = unreal.TextureCompressionSettings; A = unreal.TextureAddress
+    for k in ("day", "dusk", "night"):
+        n = "T_Sky_%s_BC" % k; f = os.path.join(RAW, "Tex", n + ".png")
+        if not has(n) or not fresh([f], T + "/" + n):
+            x, _ = imp(f, T)
+            if not x: err("sky " + k); continue
+        x = unreal.load_asset(T + "/" + n); sp(x, "srgb", True); sp(x, "compression_settings", C.TC_DEFAULT); sp(x, "mip_gen_settings", unreal.TextureMipGenSettings.TMGS_NO_MIPMAPS); sp(x, "address_y", A.TA_CLAMP, True); eal.save_asset(T + "/" + n, False)
+    g = G("M_M_Sky", shading_model=S.MSM_UNLIT, two_sided=True); sp(g.m, "is_sky", True, True); d = g.mul(g.n("CameraVectorWS"), g.f(-1.0)); x, y, z = ch(g, d, "r"), ch(g, d, "g"), ch(g, d, "b")
+    u = g.mul(g.n("Arctangent2", {"Y": x, "X": g.mul(y, g.f(-1.0))}), g.f(1 / 6.2831853)); v = inv(g, g.mul(g.n("Arcsine", {"": sat(g, z)}), g.f(1 / 1.5707963)))
+    t = g.n("TextureSampleParameter2D", {"UVs": g.n("AppendVector", {"A": u, "B": v})}, parameter_name="Sky", texture=unreal.load_asset(T + "/T_Sky_dusk_BC"), sampler_type=CL)
+    lum = g.n("Desaturation", {"": (t, "RGB"), "Fraction": g.sc("SkyGrey", 0)}); g.out(g.mul(lum, g.sc("SkyBright", 1.0)), MP.MP_EMISSIVE_COLOR); g.done()
+    g = G("M_M_Bark"); uv = g.n("TextureCoordinate"); g.out(g.mul((g.tex("BaseColor", "T_Bark_BC", uv, CL), "RGB"), tint(g, g.n("VertexColor"))), MP.MP_BASE_COLOR); g.out(g.f(.9), MP.MP_ROUGHNESS); g.done(NAN, INS)
+    # 手機畫的是 Nanite 的備用模型；樹和路面要留完整，不然會缺葉子、破邊
+    FT = getattr(unreal, "NaniteFallbackTarget", None)
+    for f in sorted(os.listdir(os.path.join(RAW, "Mesh"))):
+        n = f[:-4]
+        if not f.endswith(".fbx") or not n.startswith(("SM_T_", "SM_R_", "SM_CG")) : continue
+        m = unreal.load_asset(ME + "/" + n)
+        if not m: continue
+        q = m.get_editor_property("nanite_settings")
+        if not q.get_editor_property("enabled") or q.get_editor_property("fallback_percent_triangles") > .99 and rep.get("fb"): continue
+        if FT: sp(q, "fallback_target", FT.PERCENT_TRIANGLES, True)
+        sp(q, "fallback_percent_triangles", 1.0, True); sp(q, "fallback_relative_error", 0.0, True); sp(m, "nanite_settings", q); eal.save_asset(ME + "/" + n, False)
+def level(mob=False):
+    MAP = MAPM if mob else globals()["MAP"]
     les = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem); ea = unreal.get_editor_subsystem(unreal.EditorActorSubsystem); sds = unreal.get_engine_subsystem(unreal.SubobjectDataSubsystem); V0 = unreal.Vector; NOC = unreal.CollisionEnabled.NO_COLLISION
     if eal.does_asset_exist(MAP):
         les.load_level(MAP); [ea.destroy_actor(a) for a in ea.get_all_level_actors() if a.get_actor_label().startswith("NR_")]
@@ -302,6 +330,10 @@ def level():
         sds.add_new_subobject(unreal.AddNewSubobjectParams(parent_handle=h, new_class=K.static_class())); c = a.get_component_by_class(K)
         if not c: err("no ism " + n); return
         c.set_static_mesh(m); c.set_collision_enabled(NOC); sp(c, "affect_distance_field_lighting", False, True)
+        if mob:
+            for j, q in enumerate(m.get_editor_property("static_materials")):
+                w = q.get_editor_property("material_interface")
+                if w and w.get_name() == "M_T_Bark": c.set_material(j, unreal.load_asset(MA + "/M_M_Bark"))
         if cull: c.set_cull_distances(int(cull * .75), int(cull))
         else: sp(c, "world_position_offset_disable_distance", 6000, True)
         if not shadow: sp(c, "cast_shadow", False); sp(c, "affect_dynamic_indirect_lighting", False, True)
@@ -316,16 +348,26 @@ def level():
         return d
     TR = json.load(open(os.path.join(RAW, "trees.json"))); TR = TR if isinstance(TR, dict) else {str(k_): [t[:5] + t[6:] for t in TR if int(t[5]) == k_] for k_ in range(12)}
     for k_, L in TR.items():
-        vs = [m for m in (unreal.load_asset(ME + "/SM_TT_%s_%d" % (k_, i)) if eal.does_asset_exist(ME + "/SM_TT_%s_%d" % (k_, i)) else unreal.load_asset(ME + "/SM_T_%s_%d" % (k_, i)) if eal.does_asset_exist(ME + "/SM_T_%s_%d" % (k_, i)) else None for i in range(2)) if m]
+        vs = [m for m in (unreal.load_asset(ME + "/SM_TT_%s_%d" % (k_, i)) if not mob and eal.does_asset_exist(ME + "/SM_TT_%s_%d" % (k_, i)) else unreal.load_asset(ME + "/SM_T_%s_%d" % (k_, i)) if eal.does_asset_exist(ME + "/SM_T_%s_%d" % (k_, i)) else None for i in range(2)) if m]
         if not vs: err("tree %s" % k_); continue
         for vi, m in enumerate(vs):
-            for ck, l in cells([t for j, t in enumerate(L) if j % len(vs) == vi], 20000).items(): ism("T%s_%d@%d_%d" % (k_, vi, *ck), m, l, custom=[t[5] if len(t) > 5 else 1 for t in l])
+            for ck, l in cells([t for j, t in enumerate(L) if j % len(vs) == vi], 9000 if mob else 20000).items(): ism("T%s_%d@%d_%d" % (k_, vi, *ck), m, l, 26000 if mob else None, custom=[t[5] if len(t) > 5 else 1 for t in l])
     gj = os.path.join(RAW, "grass.json")
-    if os.path.exists(gj):
+    if os.path.exists(gj) and not mob:
         for n, L in json.load(open(gj)).items():
             m = unreal.load_asset(ME + "/" + n)
             if not m: err("grass " + n); continue
             for ck, l in cells(L, 4000).items(): ism("%s@%d_%d" % (n, *ck), m, l, 6500, False)
+    if mob:
+        q = spawn(unreal.StaticMeshActor, "Sky"); c = q.static_mesh_component; c.set_static_mesh(unreal.load_asset("/Engine/BasicShapes/Sphere")); c.set_collision_enabled(NOC); c.set_material(0, unreal.load_asset(MA + "/M_M_Sky")); sp(c, "cast_shadow", False); q.set_actor_scale3d(V0(8000, 8000, 8000))
+        s = spawn(unreal.DirectionalLight, "Sun", (0, 0, 9000), (-16, -28.8, 0)).light_component; s.set_mobility(unreal.ComponentMobility.MOVABLE)
+        for a_, v in dict(intensity=5.5, use_temperature=True, temperature=3900.0, dynamic_shadow_distance_movable_light=5500.0, dynamic_shadow_cascades=2, cascade_distribution_exponent=2.0, atmosphere_sun_light=False).items(): sp(s, a_, v, True)
+        q = spawn(unreal.SkyLight, "SkyLight", (0, 0, 9000)).light_component; q.set_mobility(unreal.ComponentMobility.MOVABLE); sp(q, "source_type", unreal.SkyLightSourceType.SLS_CAPTURED_SCENE, True); sp(q, "real_time_capture", False, True); sp(q, "intensity", 1.0)
+        f = spawn(unreal.ExponentialHeightFog, "Fog", (0, 0, 800)).component; [sp(f, a_, v, True) for a_, v in dict(fog_density=.008, fog_height_falloff=.08, enable_volumetric_fog=False).items()]
+        pp = spawn(unreal.PostProcessVolume, "Post"); sp(pp, "unbound", True); st = pp.get_editor_property("settings")
+        for a_, v in dict(bloom_intensity=.35, vignette_intensity=.25, motion_blur_amount=0.0, lens_flare_intensity=0.0, film_grain_intensity=0.0, ambient_occlusion_intensity=0.0).items():
+            if sp(st, "override_" + a_, True, True): sp(st, a_, v, True)
+        sp(pp, "settings", st); spawn(unreal.PlayerStart, "Start", (0, 0, 5000)); les.save_current_level(); return
     # 光：傍晚前的斜陽
     s = spawn(unreal.DirectionalLight, "Sun", (0, 0, 9000), (-27, 62, 0)).light_component
     for a_, v in dict(intensity=8.5, light_source_angle=.6, atmosphere_sun_light=True, use_temperature=True, temperature=5200.0, dynamic_shadow_distance_movable_light=20000.0, volumetric_scattering_intensity=1.6, enable_light_shaft_bloom=True, bloom_scale=.08).items(): sp(s, a_, v, True)
@@ -341,6 +383,7 @@ def main():
     except Exception as e: err("ground.json", e); globals()["GROUNDS"] = []
     ST_ = os.environ.get("NRSTAGE", "")
     if ST_ == "trees": step("TREES", trees_build); return
+    if ST_ == "phone": step("M_WORLD", world_mats); step("M_ROAD", road_mats); step("M_GROUND", ground_mats); step("M_PROP", prop_mats); step("PHONE_MATS", phone_mats); step("PHONE_LEVEL", lambda: level(True)); status("PHONE_DONE"); dump(); return
     if ST_ == "level": step("LEVEL", level); status("LEVEL_DONE"); dump(); return
     if MODE in ("all", "mesh", "look"): step("TEXTURES", textures)
     if MODE in ("all", "look"): step("M_WORLD", world_mats); step("M_ROAD", road_mats); step("M_GROUND", ground_mats); step("M_PROP", prop_mats); step("TREEMATS", tree_mats)
