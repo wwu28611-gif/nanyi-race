@@ -50,6 +50,9 @@ def patch(s):
     # 遠處的路障不送出去
     r("const { m, L } = obM[t]; L.forEach((o, i) => { oS","const { m, L } = obM[t]; let n = 0; L.forEach((o, i) => { if (MINI) { if ((o.x - cam.position.x) ** 2 + (o.z - cam.position.z) ** 2 > 19600) return; i = n++ } oS")
     r("oQ.setFromEuler(oE), oS)) }); m.instanceMatrix.needsUpdate = true }","oQ.setFromEuler(oE), oS)) }); if (MINI) m.count = n; m.instanceMatrix.needsUpdate = true }")
+    # 車燈光圈邊緣的黑點
+    r("+ T.ShaderChunk.opaque_fragment;\n","+ T.ShaderChunk.opaque_fragment;\n"+rd('lamp.js'))
+    r("new T.SpotLight(0xfff0d8, 0, 95, .17, .6, 1.3)","new T.SpotLight(0xfff0d8, 0, 95, .25, 1, 1.3)")
     # 手機 App 版（window.NYApp 由外殼提供）：分享公開網址、照片存進相簿、返回鍵
     r("const u = location.origin + location.pathname + '#' + N.room; try { if (touch","const app = window.NYApp, u = (app ? 'https://wwu28611-gif.github.io/nanyi-race/' : location.origin + location.pathname) + '#' + N.room; try { if (app) app.share('南藝賽車大賽，房號 ' + N.room + '，點連結一起跑 ' + u); else if (touch")
     r("type: 'image/jpeg' }); if (touch &&","type: 'image/jpeg' }); if (window.NYApp) { const d = new FileReader; d.onload = () => toast(NYApp.save(d.result.split(',')[1], n) ? '存到相簿了' : '存不了，改用手機截圖'); d.readAsDataURL(f); return } if (touch &&")
