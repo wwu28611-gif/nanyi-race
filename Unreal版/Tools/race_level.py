@@ -130,7 +130,7 @@ def road_mats():
     c = g.mul(g.lerp((a1, "RGB"), (a2, "RGB"), g.f(.45)), V3(g, 1.72, 1.80, 1.92)); c = g.mul(c, g.lerp(g.f(.84), g.f(1.16), (m3, "R")))
     patch = ramp(g, (m2, "B"), .60, .63); c = g.mul(c, g.lerp(g.f(1), g.f(.80), patch))
     rub = g.mul(inv(g, ramp(g, g.n("Abs", {"": g.add((vc, "G"), g.f(-.20))}), .02, .16)), g.add(g.f(.45), g.mul((m1, "G"), g.f(.55)))); c = g.mul(c, g.lerp(g.f(1), g.f(.68), rub))
-    dirt = g.mul(inv(g, ramp(g, (vc, "B"), .02, .42)), ramp(g, (m1, "R"), .25, .7)); c = g.lerp(c, V3(g, .105, .088, .064), g.mul(dirt, g.f(.55)))
+    dirt = g.mul(inv(g, ramp(g, (vc, "B"), .02, .42)), ramp(g, (m1, "R"), .25, .7)); c = g.lerp(c, V3(g, .105, .088, .064), g.mul(dirt, g.f(.15)))
     pn = g.add(g.add(g.mul((m2, "R"), g.f(.55)), g.mul((m1, "B"), g.f(.30))), g.mul(inv(g, (vc, "B")), g.f(.16))); pud = g.mul(ramp(g, pn, .53, .60), wet); damp = g.mul(ramp(g, pn, .30, .56), wet)
     c = g.mul(c, g.lerp(g.f(1), g.f(.46), g.n("Max", {"A": damp, "B": pud}))); g.out(c, MP.MP_BASE_COLOR)
     r = g.lerp(g.f(.80), g.f(.62), rub); r = g.lerp(r, g.f(.34), damp); g.out(g.lerp(r, g.f(.035), pud), MP.MP_ROUGHNESS); g.out(g.f(.5), MP.MP_SPECULAR)
@@ -150,7 +150,7 @@ def ground_mats():
         la, lb = g.tex("LawnA", "T_Lawn_BC", uL, CL), g.tex("LawnB", "T_Lawn_BC", g.mul(wp, g.f(1 / 1370.0)), CL); lit = g.tex("Litter", "T_Litter_BC", g.mul(wp, g.f(1 / 260.0)), CL); soil = g.tex("Soil", "T_Soil_BC", g.mul(wp, g.f(1 / 260.0)), CL); asp = g.tex("Asphalt", "T_Asphalt_BC", uA, CL)
         nL, nA = g.tex("LawnN", "T_Lawn_N", uL, NM), g.tex("AsphaltN", "T_Asphalt_N", uA, NM); n1, n3 = (m1, "G"), (m1, "R")
         lawn = g.mul(g.lerp((la, "RGB"), (lb, "RGB"), g.f(.4)), g.lerp(V3(g, 1.35, 1.75, 1.45), V3(g, 1.95, 2.10, 1.75), ramp(g, (m2, "G"), .25, .75))); so = (soil, "RGB")
-        ws = ramp(g, g.add((wt, "G"), g.mul(n3, g.f(.5))), .5, .95); bare = g.mul(ramp(g, (m2, "R"), .58, .8), g.f(.4)); c = g.lerp(lawn, so, sat(g, g.add(g.mul(ws, g.f(.8)), bare)))
+        ws = ramp(g, g.add((wt, "G"), g.mul(n3, g.f(.5))), .5, .95); bare = g.mul(ramp(g, (m2, "R"), .58, .8), g.f(.12)); c = g.lerp(lawn, so, sat(g, g.add(g.mul(ws, g.f(.8)), bare)))
         wf = ramp(g, g.add((wt, "R"), g.mul(n3, g.f(.45))), .5, .95); c = g.lerp(c, g.lerp((lit, "RGB"), g.mul(lawn, g.f(.62)), g.mul(n1, g.f(.45))), wf); c = g.lerp(c, g.mul((pa, "RGB"), g.add(g.mul(n1, g.f(.35)), g.f(.82))), g.mul((pa, "A"), g.f(.9)))
         ed = g.add(ds, g.mul(g.add(n3, g.f(-.5)), g.f(.8))); c = g.lerp(g.mul(so, g.f(.8)), c, ramp(g, ed, .45, 1.6)); rd = inv(g, ramp(g, ds, -.05, .05)); a = g.mul(g.mul((asp, "RGB"), V3(g, 1.66, 1.74, 1.86)), g.lerp(g.f(.84), g.f(1.16), ramp(g, (m2, "B"), .3, .7))); a = g.mul(a, g.lerp(g.f(1), V3(g, .80, .75, .65), g.mul(ramp(g, ds, -1.4, -.1), g.f(.6))))
         g.out(g.lerp(c, a, rd), MP.MP_BASE_COLOR); g.out(g.lerp(flat(g, (nL, "RGB"), 1.3), (nA, "RGB"), rd), MP.MP_NORMAL); g.out(g.lerp(g.f(.95), g.f(.72), rd), MP.MP_ROUGHNESS); g.out(g.f(.28), MP.MP_SPECULAR); g.done(NAN)
@@ -165,7 +165,7 @@ def prop_mats():
         g.done(NAN, INS)
     m("M_P_Wood", tx="T_P_Wood_BC", nm="T_P_Wood_N", us=1.2); m("M_P_Hay", tx="T_P_Hay_BC", nm="T_P_Hay_N", us=1.0); m("M_P_Rubber"); m("M_P_Plastic"); m("M_P_Lacquer", tx="T_P_Wood_BC", us=1.0); m("M_P_Skin"); m("M_P_Brass", (.72, .50, .20), .28, .95); m("M_P_Pad", (.012, .016, .024), .35); m("M_P_Glow", (.05, .42, 1.0), .4, glow=14.0)
     # 車
-    g = G("M_CarPaint", shading_model=S.MSM_CLEAR_COAT); col = g.vec("Color", .43, .006, .009, 1); fr = g.n("Fresnel", exponent=3.0, base_reflect_fraction=.0); g.out(g.lerp((col, ""), g.mul((col, ""), g.f(.45)), fr), MP.MP_BASE_COLOR); g.out(g.f(.18), MP.MP_METALLIC); g.out(g.f(.52), MP.MP_ROUGHNESS); [g.out(g.f(v_), getattr(MP, a_)) for a_, v_ in (("MP_CUSTOM_DATA0", 1.0), ("MP_CUSTOM_DATA1", .03)) if hasattr(MP, a_)]; g.done(NAN)
+    g = G("M_CarPaint", shading_model=S.MSM_CLEAR_COAT); col = g.vec("Color", .43, .006, .009, 1); fr = g.n("Fresnel", exponent=3.0, base_reflect_fraction=.0); g.out(g.mul(g.lerp((col, ""), g.mul((col, ""), g.f(.45)), fr), g.f(.72)), MP.MP_BASE_COLOR); g.out(g.f(.48), MP.MP_METALLIC); g.out(g.f(.30), MP.MP_ROUGHNESS); [g.out(g.f(v_), getattr(MP, a_)) for a_, v_ in (("MP_CUSTOM_DATA0", 1.0), ("MP_CUSTOM_DATA1", .03)) if hasattr(MP, a_)]; g.done(NAN)
     def s(n, col, ro, me=0.0, spc=.5, em=None, glow=None):
         g = G(n); g.out(V3(g, *col), MP.MP_BASE_COLOR); g.out(g.f(ro), MP.MP_ROUGHNESS); g.out(g.f(me), MP.MP_METALLIC); g.out(g.f(spc), MP.MP_SPECULAR)
         if em: g.out(g.mul(V3(g, *em), g.add(g.f(glow[0]), g.mul(g.sc("Glow", 0), g.f(glow[1])))), MP.MP_EMISSIVE_COLOR)

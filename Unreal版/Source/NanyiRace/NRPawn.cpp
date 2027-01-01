@@ -10,6 +10,7 @@
 #include "Components/SkyLightComponent.h"
 #include "Components/SpotLightComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Components/TextRenderComponent.h"
 #include "Engine/DirectionalLight.h"
 #include "Engine/Engine.h"
 #include "Engine/ExponentialHeightFog.h"
@@ -284,7 +285,7 @@ void ANRPawn::LoadSave()
 		if (Key == TEXT("dir")) { bBackDir = FCString::Atoi(*Value) != 0; }
 		else if (Key == TEXT("solo")) { bSolo = FCString::Atoi(*Value) != 0; }
 		else if (Key == TEXT("diff")) { Diff = FMath::Clamp(FCString::Atoi(*Value), 0, 2); }
-		else if (Key == TEXT("quality5")) { Quality = FMath::Clamp(FCString::Atoi(*Value), 0, 3); }
+		else if (Key == TEXT("quality6")) { Quality = FMath::Clamp(FCString::Atoi(*Value), 0, 3); }
 		else if (Key == TEXT("time")) { Tod = FMath::Clamp(FCString::Atoi(*Value), 0, 2); }
 		else if (Key == TEXT("rain")) { bRain = FCString::Atoi(*Value) != 0; }
 		else if (Key == TEXT("mute")) { bMute = FCString::Atoi(*Value) != 0; }
@@ -300,7 +301,7 @@ void ANRPawn::WriteSave()
 	{
 		return;
 	}
-	const FString Text = FString::Printf(TEXT("dir=%d\nsolo=%d\ndiff=%d\nquality5=%d\ntime=%d\nrain=%d\nmute=%d\ncam=%d\nbestgo=%.3f\nbestback=%.3f\n"),
+	const FString Text = FString::Printf(TEXT("dir=%d\nsolo=%d\ndiff=%d\nquality6=%d\ntime=%d\nrain=%d\nmute=%d\ncam=%d\nbestgo=%.3f\nbestback=%.3f\n"),
 		bBackDir ? 1 : 0, bSolo ? 1 : 0, Diff, Quality, Tod, bRain ? 1 : 0, bMute ? 1 : 0, CamMode, BestGo, BestBack);
 	FFileHelper::SaveStringToFile(Text, *SaveFile());
 }
@@ -376,6 +377,10 @@ void ANRPawn::BuildCars()
 			Part->SetRelativeScale3D(WheelMeshScale);
 			CarWheel.Add(Part);
 		}
+		if (PaintSlot != INDEX_NONE)
+		{
+			AddCarKit(Shell, Cube, Cylinder, Index == 0);
+		}
 		for (int32 Side = 0; Side < 2; ++Side)
 		{
 			UStaticMeshComponent* Part = AddMesh(Flame, Base, false);
@@ -395,6 +400,57 @@ void ANRPawn::BuildCars()
 	BoostLight->SetAttenuationRadius(700.f);
 	BoostLight->SetIntensity(0.f);
 	BoostLight->RegisterComponent();
+}
+
+// 尾翼、擴散器、排氣管、車牌（跟網頁版同樣的位置）
+void ANRPawn::AddCarKit(UStaticMeshComponent* Shell, UStaticMesh* Cube, UStaticMesh* Cylinder, bool bPlate)
+{
+	auto Skin = [Shell](const TCHAR* Slot) -> UMaterialInterface*
+	{
+		const int32 Found = Shell->GetMaterialIndex(FName(Slot));
+		return Found != INDEX_NONE ? Shell->GetMaterial(Found) : nullptr;
+	};
+	UMaterialInterface* Carbon = Skin(TEXT("CarPaint2"));
+	UMaterialInterface* Steel = Skin(TEXT("CarMetal"));
+	auto Put = [this, Shell](UStaticMesh* Mesh, UMaterialInterface* Material, const FVector& At, const FVector& Size, const FRotator& Turn)
+	{
+		UStaticMeshComponent* Part = AddMesh(Mesh, Shell, true);
+		Part->SetRelativeLocationAndRotation(At, Turn);
+		Part->SetRelativeScale3D(Size / 100.0);
+		if (Material)
+		{
+			Part->SetMaterial(0, Material);
+		}
+	};
+	const FRotator Flat = FRotator::ZeroRotator;
+	Put(Cube, Carbon, FVector(-193.0, 0.0, 118.0), FVector(34.0, 162.0, 3.2), FRotator(-6.0, 0.0, 0.0));
+	Put(Cube, Carbon, FVector(-210.0, 0.0, 121.5), FVector(2.0, 162.0, 4.5), Flat);
+	for (int32 Side = -1; Side <= 1; Side += 2)
+	{
+		Put(Cube, Carbon, FVector(-193.0, Side * 82.0, 115.0), FVector(46.0, 2.5, 20.0), Flat);
+		Put(Cube, Carbon, FVector(-190.0, Side * 50.0, 104.0), FVector(16.0, 3.0, 27.0), Flat);
+		Put(Cylinder, Steel, FVector(-217.0, Side * 42.0, 36.0), FVector(16.0, 16.0, 20.0), FRotator(90.0, 0.0, 0.0));
+	}
+	Put(Cube, Carbon, FVector(-208.0, 0.0, 20.0), FVector(42.0, 150.0, 4.0), Flat);
+	for (int32 Fin = -2; Fin <= 2; ++Fin)
+	{
+		Put(Cube, Carbon, FVector(-210.0, Fin * 30.0, 26.0), FVector(40.0, 2.0, 17.0), Flat);
+	}
+	if (bPlate)
+	{
+		Put(Cube, LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Race/Mat/M_R_LineW.M_R_LineW"), nullptr, LOAD_NoWarn | LOAD_Quiet), FVector(-226.5, 0.0, 52.0), FVector(1.5, 46.0, 16.0), Flat);
+		UTextRenderComponent* Plate = NewObject<UTextRenderComponent>(this);
+		Plate->SetMobility(EComponentMobility::Movable);
+		Plate->SetupAttachment(Shell);
+		Plate->SetRelativeLocationAndRotation(FVector(-227.8, 0.0, 52.0), FRotator(0.0, 180.0, 0.0));
+		Plate->SetHorizontalAlignment(EHTA_Center);
+		Plate->SetVerticalAlignment(EVRTA_TextCenter);
+		Plate->SetWorldSize(11.f);
+		Plate->SetTextRenderColor(FColor(18, 18, 18));
+		Plate->SetText(FText::FromString(TEXT("NY-1225")));
+		Plate->SetCastShadow(false);
+		Plate->RegisterComponent();
+	}
 }
 
 void ANRPawn::BuildObstacles()
@@ -829,7 +885,7 @@ void ANRPawn::ApplyQuality()
 		PC->ConsoleCommand(FString::Printf(TEXT("sg.%sQuality %d"), Group, Level), false);
 	}
 	// 順暢用 Lumen Lite（全域光中級）加螢幕空間反射；低配才把即時全域光、逐像素陰影和雲都關掉
-	const int32 Percents[4] = { 50, 58, 67, 80 };
+	const int32 Percents[4] = { 50, 67, 80, 100 };
 	const bool bLumen = Level >= 2;
 	const TCHAR* Names[] = { TEXT("r.Lumen.DiffuseIndirect.Allow"), TEXT("r.Lumen.Reflections.Allow"), TEXT("r.VolumetricFog"), TEXT("r.Shadow.Virtual.Enable") };
 	const int32 Values[] = { Level >= 1 ? 1 : 0, bLumen ? 1 : 0, bLumen ? 1 : 0, Level >= 1 ? 1 : 0 };
@@ -876,8 +932,8 @@ void ANRPawn::ApplyLook()
 	// 晚上那盞「太陽」當月亮用
 	const FLook Looks[3] = {
 		{ -52.0, 62.0, 10.f, 6200.f, 1.5f, 0.006f, 0.8f, 4.5f },
-		{ -23.0, 62.0, 8.0f, 5600.f, 2.0f, 0.008f, 0.0f, 4.0f },
-		{ -42.0, 20.0, 0.30f, 9000.f, 3.2f, 0.008f, -2.2f, 1.6f },
+		{ -17.0, 62.0, 8.5f, 4900.f, 1.7f, 0.009f, 0.0f, 4.0f },
+		{ -42.0, 20.0, 0.20f, 9000.f, 2.0f, 0.008f, -2.2f, 1.6f },
 	};
 	// 手機的天空是照片，太陽方向和曝光要配合它
 	const FLook Phone[3] = {
@@ -924,13 +980,13 @@ void ANRPawn::ApplyLook()
 			It->Settings.AutoExposureSpeedUp = 1.2f;
 			It->Settings.AutoExposureSpeedDown = 0.8f;
 			// 陰影不能黑成一片：曝光補一點、暗部拉起來、對比放鬆
-			const float Lift[3] = { 0.5f, 0.75f, 1.3f };
+			const float Lift[3] = { 0.4f, 0.6f, 0.55f };
 			It->Settings.bOverride_AutoExposureBias = true;
 			It->Settings.AutoExposureBias = Lift[FMath::Clamp(Tod, 0, 2)];
 			It->Settings.bOverride_FilmToe = true;
-			It->Settings.FilmToe = 0.45f;
+			It->Settings.FilmToe = 0.5f;
 			It->Settings.bOverride_ColorContrast = true;
-			It->Settings.ColorContrast = FVector4(1.0, 1.0, 1.0, 1.0);
+			It->Settings.ColorContrast = FVector4(1.06, 1.06, 1.06, 1.0);
 			It->Settings.bOverride_VignetteIntensity = true;
 			It->Settings.VignetteIntensity = 0.2f;
 		}
@@ -1784,7 +1840,7 @@ void ANRPawn::DrawCamera(const NRSim::FCar& Car, float DeltaSeconds)
 	}
 	Camera->SetFieldOfView(Wide(FMath::Clamp(CamFov, 30.0, 95.0)));
 	bCameraCut = false;
-	Post.MotionBlurAmount = static_cast<float>(FMath::Clamp((V - 14.0) / 60.0, 0.0, 0.42) + Bo * 0.12);
+	Post.MotionBlurAmount = static_cast<float>(FMath::Clamp((V - 14.0) / 60.0, 0.0, 0.18) + Bo * 0.06);
 	Post.MotionBlurMax = 4.f;
 	Post.SceneFringeIntensity = static_cast<float>(Bo * 0.9);
 }

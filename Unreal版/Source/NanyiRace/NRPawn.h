@@ -151,6 +151,7 @@ private:
 	APlayerController* GetPC() const;
 	UStaticMesh* FindMesh(const TCHAR* Path) const;
 	UStaticMeshComponent* AddMesh(UStaticMesh* Mesh, USceneComponent* Parent, bool bShadow);
+	void AddCarKit(UStaticMeshComponent* Shell, UStaticMesh* Cube, UStaticMesh* Cylinder, bool bPlate);
 	UInstancedStaticMeshComponent* AddInstanced(UStaticMesh* Mesh, bool bShadow, int32 CustomFloats);
 
 	UPROPERTY(Transient) TObjectPtr<USceneComponent> Root;
@@ -185,7 +186,7 @@ private:
 	bool bBackDir = false;
 	bool bSolo = false;
 	int32 Diff = 1;
-	int32 Quality = 1; // 0 低配 1 順暢 2 高 3 極致
+	int32 Quality = 2; // 0 低配 1 順暢 2 高 3 極致
 	int32 Tod = 1; // 0 白天 1 傍晚 2 晚上
 	bool bRain = false;
 	bool bLookReady = false;
