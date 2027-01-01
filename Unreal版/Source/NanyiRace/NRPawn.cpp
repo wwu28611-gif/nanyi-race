@@ -45,6 +45,7 @@ namespace NRPawnDetail
 	constexpr int32 PuffNum = 340;
 	constexpr int32 SkidNum = 1200;
 	constexpr int32 RainNum = 700;
+	constexpr bool bUseMusic = false; // 配樂先拿掉，要放回來改成 true
 
 	// 網頁座標（x, y 高度, z）轉成 Unreal（公分）
 	FVector ToUE(double X, double Y, double Z)
@@ -606,7 +607,7 @@ void ANRPawn::ResetMusic()
 {
 	Synth->MusicStop();
 	NRMusic::FCue Cue;
-	bMusic = Synth->LoadMusic(bBackDir, Cue);
+	bMusic = bUseMusic && Synth->LoadMusic(bBackDir, Cue);
 	Music.Q = Cue;
 	Music.Build(Sim->T.VT, NRSim::FTrack::START, NRSim::FTrack::FIN);
 	Music.Reset(bBackDir ? BestBack : BestGo);
