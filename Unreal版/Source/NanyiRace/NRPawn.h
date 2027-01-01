@@ -8,6 +8,7 @@
 class APlayerController;
 class UCameraComponent;
 class UInstancedStaticMeshComponent;
+class USpotLightComponent;
 class UMaterialInstanceDynamic;
 class UNRSynth;
 class UPointLightComponent;
@@ -21,7 +22,7 @@ namespace NRSim
 }
 
 enum class ENRScreen : uint8 { Menu, Race, Pause, Result };
-enum class ENRItem : uint8 { Go, Dir, Mode, Diff, Quality, Sound, Quit, Resume, Restart, Home };
+enum class ENRItem : uint8 { Go, Dir, Mode, Diff, Time, Rain, Quality, Sound, Quit, Resume, Restart, Home };
 
 struct FNRRow
 {
@@ -113,6 +114,8 @@ private:
 	void GoHome();
 	void LoadDirection(bool bBack);
 	void ApplyQuality();
+	void ApplyLook(); // 時段和天氣
+	void DrawRain(float DeltaSeconds);
 	void ReadInput();
 	void MenuInput(APlayerController* PC);
 	void RaceInput(APlayerController* PC);
@@ -145,6 +148,10 @@ private:
 	UPROPERTY(Transient) TArray<TObjectPtr<UMaterialInstanceDynamic>> CarBrake;
 	UPROPERTY(Transient) TArray<TObjectPtr<UMaterialInstanceDynamic>> CarPaint;
 	UPROPERTY(Transient) TObjectPtr<UPointLightComponent> BoostLight;
+	UPROPERTY(Transient) TArray<TObjectPtr<USpotLightComponent>> HeadLights;
+	UPROPERTY(Transient) TArray<TObjectPtr<UMaterialInstanceDynamic>> WetMats;
+	UPROPERTY(Transient) TArray<TObjectPtr<UMaterialInstanceDynamic>> LampMats;
+	UPROPERTY(Transient) TObjectPtr<UInstancedStaticMeshComponent> RainMesh;
 	UPROPERTY(Transient) TArray<TObjectPtr<UInstancedStaticMeshComponent>> ObsMesh; // 索引是障礙物種類
 	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> LoosePart; // 跳台、加速帶，換方向時重建
 	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> DrumMesh;
@@ -163,7 +170,13 @@ private:
 	bool bBackDir = false;
 	bool bSolo = false;
 	int32 Diff = 1;
-	int32 Quality = 1;
+	int32 Quality = 2; // 0 低配 1 順暢 2 高 3 極致
+	int32 Tod = 1; // 0 白天 1 傍晚 2 晚上
+	bool bRain = false;
+	bool bLookReady = false;
+	TArray<FVector> RainPos;
+	TArray<FTransform> RainTransforms;
+	FString ShotPrefix;
 	bool bMute = false;
 	int32 CamMode = 0;
 	float BestGo = 0.f;

@@ -3,13 +3,23 @@
 #include "Camera/CameraComponent.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/InstancedStaticMeshComponent.h"
+#include "Components/DirectionalLightComponent.h"
+#include "Components/ExponentialHeightFogComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/SceneComponent.h"
+#include "Components/SkyLightComponent.h"
+#include "Components/SpotLightComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Engine/DirectionalLight.h"
 #include "Engine/Engine.h"
+#include "Engine/ExponentialHeightFog.h"
 #include "Engine/GameViewportClient.h"
+#include "Engine/PostProcessVolume.h"
+#include "Engine/SkyLight.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/StaticMeshActor.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/FileManager.h"
 #include "HAL/PlatformTime.h"
@@ -32,6 +42,7 @@ namespace NRPawnDetail
 	constexpr double StepTime = 1.0 / 120.0;
 	constexpr int32 PuffNum = 340;
 	constexpr int32 SkidNum = 1200;
+	constexpr int32 RainNum = 700;
 
 	// 網頁座標（x, y 高度, z）轉成 Unreal（公分）
 	FVector ToUE(double X, double Y, double Z)
@@ -166,7 +177,16 @@ void ANRPawn::BeginPlay()
 		bBackDir = DirText.Equals(TEXT("back"), ESearchCase::IgnoreCase);
 	}
 	FParse::Value(Command, TEXT("NRQ="), Quality);
-	Quality = FMath::Clamp(Quality, 0, 2);
+	Quality = FMath::Clamp(Quality, 0, 3);
+	if (FParse::Value(Command, TEXT("NRTod="), Tod))
+	{
+		Tod = FMath::Clamp(Tod, 0, 2);
+		ShotPrefix = FString::Printf(TEXT("t%d_"), Tod);
+	}
+	if (FParse::Param(Command, TEXT("NRRain")))
+	{
+		bRain = true;
+	}
 	if (bBot)
 	{
 		bSolo = false;
@@ -184,6 +204,7 @@ void ANRPawn::BeginPlay()
 	BuildObstacles();
 	BuildFx();
 	ApplyQuality();
+	ApplyLook();
 	Synth->Start();
 	SetScreen(ENRScreen::Menu);
 
@@ -244,7 +265,9 @@ void ANRPawn::LoadSave()
 		if (Key == TEXT("dir")) { bBackDir = FCString::Atoi(*Value) != 0; }
 		else if (Key == TEXT("solo")) { bSolo = FCString::Atoi(*Value) != 0; }
 		else if (Key == TEXT("diff")) { Diff = FMath::Clamp(FCString::Atoi(*Value), 0, 2); }
-		else if (Key == TEXT("quality")) { Quality = FMath::Clamp(FCString::Atoi(*Value), 0, 2); }
+		else if (Key == TEXT("quality4")) { Quality = FMath::Clamp(FCString::Atoi(*Value), 0, 3); }
+		else if (Key == TEXT("time")) { Tod = FMath::Clamp(FCString::Atoi(*Value), 0, 2); }
+		else if (Key == TEXT("rain")) { bRain = FCString::Atoi(*Value) != 0; }
 		else if (Key == TEXT("mute")) { bMute = FCString::Atoi(*Value) != 0; }
 		else if (Key == TEXT("cam")) { CamMode = FMath::Clamp(FCString::Atoi(*Value), 0, 2); }
 		else if (Key == TEXT("bestgo")) { BestGo = FCString::Atof(*Value); }
@@ -258,8 +281,8 @@ void ANRPawn::WriteSave()
 	{
 		return;
 	}
-	const FString Text = FString::Printf(TEXT("dir=%d\nsolo=%d\ndiff=%d\nquality=%d\nmute=%d\ncam=%d\nbestgo=%.3f\nbestback=%.3f\n"),
-		bBackDir ? 1 : 0, bSolo ? 1 : 0, Diff, Quality, bMute ? 1 : 0, CamMode, BestGo, BestBack);
+	const FString Text = FString::Printf(TEXT("dir=%d\nsolo=%d\ndiff=%d\nquality4=%d\ntime=%d\nrain=%d\nmute=%d\ncam=%d\nbestgo=%.3f\nbestback=%.3f\n"),
+		bBackDir ? 1 : 0, bSolo ? 1 : 0, Diff, Quality, Tod, bRain ? 1 : 0, bMute ? 1 : 0, CamMode, BestGo, BestBack);
 	FFileHelper::SaveStringToFile(Text, *SaveFile());
 }
 
@@ -645,7 +668,8 @@ void ANRPawn::RefreshRows()
 		Rows.Add(Row);
 	};
 	const TCHAR* DiffNames[3] = { TEXT("輕鬆"), TEXT("普通"), TEXT("困難") };
-	const TCHAR* QualityNames[3] = { TEXT("順暢"), TEXT("高"), TEXT("極致") };
+	const TCHAR* TimeNames[3] = { TEXT("白天"), TEXT("傍晚"), TEXT("晚上") };
+	const TCHAR* QualityNames[4] = { TEXT("低配"), TEXT("順暢"), TEXT("高"), TEXT("極致") };
 	const TCHAR* SoundName = bMute ? TEXT("關") : TEXT("開");
 	if (Screen == ENRScreen::Menu)
 	{
@@ -653,6 +677,8 @@ void ANRPawn::RefreshRows()
 		Add(ENRItem::Dir, TEXT("路線"), bBackDir ? TEXT("回程：湖邊出發") : TEXT("去程：五宿出發"));
 		Add(ENRItem::Mode, TEXT("玩法"), bSolo ? TEXT("自己跑") : TEXT("跟對手比"));
 		Add(ENRItem::Diff, TEXT("難度"), DiffNames[Diff]);
+		Add(ENRItem::Time, TEXT("時段"), TimeNames[Tod]);
+		Add(ENRItem::Rain, TEXT("天氣"), bRain ? TEXT("下雨") : TEXT("晴天"));
 		Add(ENRItem::Quality, TEXT("畫質"), QualityNames[Quality]);
 		Add(ENRItem::Sound, TEXT("聲音"), SoundName);
 		Add(ENRItem::Quit, TEXT("離開遊戲"), TEXT(""));
@@ -680,7 +706,9 @@ void ANRPawn::Activate(ENRItem Item, int32 Direction)
 	case ENRItem::Dir: LoadDirection(!bBackDir); break;
 	case ENRItem::Mode: bSolo = !bSolo; break;
 	case ENRItem::Diff: Diff = (Diff + Move + 3) % 3; break;
-	case ENRItem::Quality: Quality = (Quality + Move + 3) % 3; ApplyQuality(); break;
+	case ENRItem::Quality: Quality = (Quality + Move + 4) % 4; ApplyQuality(); break;
+	case ENRItem::Time: Tod = (Tod + Move + 3) % 3; ApplyLook(); break;
+	case ENRItem::Rain: bRain = !bRain; ApplyLook(); break;
 	case ENRItem::Sound: bMute = !bMute; break;
 	default:
 		if (Direction != 0)
@@ -757,17 +785,212 @@ void ANRPawn::ApplyQuality()
 	{
 		return;
 	}
-	const int32 Level = Quality == 0 ? 1 : Quality == 1 ? 2 : 3;
+	const int32 Level = FMath::Clamp(Quality, 0, 3);
 	const TCHAR* Groups[] = { TEXT("ViewDistance"), TEXT("AntiAliasing"), TEXT("Shadow"), TEXT("GlobalIllumination"), TEXT("Reflection"), TEXT("PostProcess"), TEXT("Texture"), TEXT("Effects"), TEXT("Foliage"), TEXT("Shading") };
 	for (const TCHAR* Group : Groups)
 	{
 		PC->ConsoleCommand(FString::Printf(TEXT("sg.%sQuality %d"), Group, Level), false);
 	}
-	const int32 Percent = Quality == 0 ? 58 : Quality == 1 ? 67 : 80;
-	PC->ConsoleCommand(FString::Printf(TEXT("r.ScreenPercentage %d"), Percent), false);
+	// 低配和順暢把最貴的幾樣關掉：即時全域光、逐像素陰影頁、立體霧和雲
+	const int32 Percents[4] = { 50, 58, 67, 80 };
+	const bool bLumen = Quality >= 2;
+	const TCHAR* Names[] = { TEXT("r.Lumen.DiffuseIndirect.Allow"), TEXT("r.Lumen.Reflections.Allow"), TEXT("r.VolumetricFog"), TEXT("r.Shadow.Virtual.Enable") };
+	const int32 Values[] = { bLumen ? 1 : 0, bLumen ? 1 : 0, bLumen ? 1 : 0, Quality >= 1 ? 1 : 0 };
+	for (int32 Index = 0; Index < static_cast<int32>(UE_ARRAY_COUNT(Names)); ++Index)
+	{
+		PC->ConsoleCommand(FString::Printf(TEXT("%s %d"), Names[Index], Values[Index]), false);
+	}
+	PC->ConsoleCommand(FString::Printf(TEXT("r.VolumetricCloud %d"), Quality >= 1 ? 1 : 0), false);
+	// 掉幀時自動降解析度，穩在 60 格
+	PC->ConsoleCommand(FString::Printf(TEXT("r.ScreenPercentage %d"), Percents[Level]), false);
+	PC->ConsoleCommand(FString::Printf(TEXT("r.DynamicRes.MaxScreenPercentage %d"), Percents[Level]), false);
+	PC->ConsoleCommand(FString::Printf(TEXT("r.DynamicRes.MinScreenPercentage %d"), FMath::Max(40, Percents[Level] - 22)), false);
+	PC->ConsoleCommand(TEXT("r.DynamicRes.FrameTimeBudget 16.0"), false);
+	PC->ConsoleCommand(FString::Printf(TEXT("r.DynamicRes.OperationMode %d"), bShots ? 0 : 2), false);
 }
 
 // ---------- 輸入 ----------
+
+void ANRPawn::ApplyLook()
+{
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+	struct FLook
+	{
+		double Pitch;
+		double Yaw;
+		float Lux;
+		float Kelvin;
+		float Sky;
+		float Fog;
+		float MinEV;
+		float MaxEV;
+	};
+	// 晚上那盞「太陽」當月亮用
+	const FLook Looks[3] = {
+		{ -52.0, 62.0, 10.f, 5900.f, 1.1f, 0.006f, 0.8f, 4.5f },
+		{ -19.0, 62.0, 8.0f, 4300.f, 1.25f, 0.010f, 0.0f, 4.0f },
+		{ -42.0, 20.0, 0.12f, 9500.f, 1.6f, 0.008f, -2.2f, 1.6f },
+	};
+	const FLook& Look = Looks[FMath::Clamp(Tod, 0, 2)];
+	const bool bNight = Tod == 2;
+	for (TActorIterator<ADirectionalLight> It(World); It; ++It)
+	{
+		if (ULightComponent* Light = It->GetLightComponent())
+		{
+			Light->SetWorldRotation(FRotator(Look.Pitch, Look.Yaw, 0.0));
+			Light->SetIntensity(Look.Lux * (bRain ? 0.35f : 1.f));
+			Light->SetTemperature(Look.Kelvin);
+		}
+	}
+	for (TActorIterator<ASkyLight> It(World); It; ++It)
+	{
+		if (USkyLightComponent* Light = It->GetLightComponent())
+		{
+			Light->SetIntensity(Look.Sky);
+		}
+	}
+	for (TActorIterator<AExponentialHeightFog> It(World); It; ++It)
+	{
+		if (UExponentialHeightFogComponent* Fog = It->GetComponent())
+		{
+			Fog->SetFogDensity(Look.Fog * (bRain ? 2.6f : 1.f));
+		}
+	}
+	for (TActorIterator<APostProcessVolume> It(World); It; ++It)
+	{
+		It->Settings.bOverride_AutoExposureMinBrightness = true;
+		It->Settings.bOverride_AutoExposureMaxBrightness = true;
+		It->Settings.AutoExposureMinBrightness = Look.MinEV - (bRain ? 1.f : 0.f);
+		It->Settings.AutoExposureMaxBrightness = Look.MaxEV;
+	}
+
+	// 有「Wet」的是路面、有「Lamp」的是路燈，只有第一次要找
+	if (!bLookReady)
+	{
+		bLookReady = true;
+		for (TActorIterator<AStaticMeshActor> It(World); It; ++It)
+		{
+			UStaticMeshComponent* Part = It->GetStaticMeshComponent();
+			if (!Part)
+			{
+				continue;
+			}
+			for (int32 Index = 0; Index < Part->GetNumMaterials(); ++Index)
+			{
+				UMaterialInterface* Material = Part->GetMaterial(Index);
+				float Value = 0.f;
+				if (!Material)
+				{
+					continue;
+				}
+				if (Material->GetScalarParameterValue(FHashedMaterialParameterInfo(FName(TEXT("Wet"))), Value))
+				{
+					WetMats.Add(Part->CreateAndSetMaterialInstanceDynamic(Index));
+				}
+				else if (Material->GetScalarParameterValue(FHashedMaterialParameterInfo(FName(TEXT("Lamp"))), Value))
+				{
+					LampMats.Add(Part->CreateAndSetMaterialInstanceDynamic(Index));
+				}
+			}
+		}
+	}
+	for (UMaterialInstanceDynamic* Material : WetMats)
+	{
+		if (Material)
+		{
+			Material->SetScalarParameterValue(TEXT("Wet"), bRain ? 1.f : 0.f);
+		}
+	}
+	for (UMaterialInstanceDynamic* Material : LampMats)
+	{
+		if (Material)
+		{
+			Material->SetScalarParameterValue(TEXT("Lamp"), bNight ? 30.f : 0.f);
+		}
+	}
+
+	// 玩家車頭燈：晚上或下雨才開
+	if (HeadLights.Num() == 0 && CarBase.Num() > 0)
+	{
+		for (int32 Side = -1; Side <= 1; Side += 2)
+		{
+			USpotLightComponent* Light = NewObject<USpotLightComponent>(this);
+			Light->SetMobility(EComponentMobility::Movable);
+			Light->SetupAttachment(CarBase[0]);
+			Light->SetRelativeLocationAndRotation(FVector(205.0, Side * 68.0, 66.0), FRotator(-5.0, Side * 2.0, 0.0));
+			Light->SetIntensityUnits(ELightUnits::Candelas);
+			Light->SetLightColor(FLinearColor(1.f, 0.94f, 0.84f), false);
+			Light->SetAttenuationRadius(6500.f);
+			Light->SetInnerConeAngle(11.f);
+			Light->SetOuterConeAngle(30.f);
+			Light->SetCastShadows(Side > 0); // 一盞有影子就夠，省一半
+			Light->RegisterComponent();
+			HeadLights.Add(Light);
+		}
+	}
+	for (USpotLightComponent* Light : HeadLights)
+	{
+		Light->SetIntensity(bNight ? 900.f : bRain ? 300.f : 0.f);
+		Light->SetVisibility(bNight || bRain);
+	}
+
+	if (bRain && !RainMesh)
+	{
+		if (UStaticMesh* Mesh = FindMesh(TEXT("/Game/Race/FX/SM_Puff.SM_Puff")))
+		{
+			RainPos.SetNum(RainNum);
+			for (FVector& Pos : RainPos)
+			{
+				Pos = FVector(FMath::FRandRange(-1800.0, 1800.0), FMath::FRandRange(-1800.0, 1800.0), FMath::FRandRange(-500.0, 1100.0));
+			}
+			RainTransforms.Init(FTransform(FQuat::Identity, FVector(0.0, 0.0, -100000.0), FVector(0.001)), RainNum);
+			RainMesh = AddInstanced(Mesh, false, 3);
+			RainMesh->AddInstances(RainTransforms, false, true);
+			for (int32 Index = 0; Index < RainNum; ++Index)
+			{
+				RainMesh->SetCustomDataValue(Index, 0, 0.30f, false);
+				RainMesh->SetCustomDataValue(Index, 1, 0.f, false);
+				RainMesh->SetCustomDataValue(Index, 2, 0.f, Index == RainNum - 1);
+			}
+		}
+	}
+	if (RainMesh)
+	{
+		RainMesh->SetVisibility(bRain);
+	}
+}
+
+// 雨絲跟著鏡頭走，掉出範圍就從另一邊補回來
+void ANRPawn::DrawRain(float DeltaSeconds)
+{
+	if (!bRain || !RainMesh || DeltaSeconds <= 0.f)
+	{
+		return;
+	}
+	const FVector Eye = Camera->GetComponentLocation();
+	const FVector Fall(60.0, 0.0, -1900.0);
+	const FVector Along = Fall.GetSafeNormal();
+	auto Wrap = [](double Value, double Low, double High)
+	{
+		const double Span = High - Low;
+		return Low + FMath::Fmod(FMath::Fmod(Value - Low, Span) + Span, Span);
+	};
+	for (int32 Index = 0; Index < RainPos.Num(); ++Index)
+	{
+		FVector& Pos = RainPos[Index];
+		Pos += Fall * DeltaSeconds;
+		const FVector Near(Wrap(Pos.X - Eye.X, -1800.0, 1800.0), Wrap(Pos.Y - Eye.Y, -1800.0, 1800.0), Wrap(Pos.Z - Eye.Z, -500.0, 1100.0));
+		const FVector Place = Eye + Near;
+		const FQuat Face = FRotationMatrix::MakeFromYZ(Along, -Near).ToQuat();
+		const double Show = Near.SizeSquared() < 150.0 * 150.0 ? 0.001 : 1.0; // 太貼鏡頭的不畫
+		RainTransforms[Index] = FTransform(Face, Place, FVector(0.014 * Show, 0.75 * Show, 1.0));
+	}
+	RainMesh->BatchUpdateInstancesTransforms(0, RainTransforms, true, true, true);
+}
 
 void ANRPawn::ReadInput()
 {
@@ -996,6 +1219,7 @@ void ANRPawn::Tick(float DeltaSeconds)
 	DrawObstacles(Moving);
 	DrawCamera(View[0], Moving);
 	DrawFx(Moving);
+	DrawRain(Moving);
 	DrawSound(View[0]);
 
 	if (bShots)
@@ -1388,7 +1612,7 @@ void ANRPawn::TickShots(float DeltaSeconds)
 		const float Warm = ShotIndex == 0 ? 45.f : 6.f; // 第一張要等著色器和 Lumen 算完
 		if (!bShotTaken && ShotTimer > Warm)
 		{
-			FScreenshotRequest::RequestScreenshot(Folder() / TEXT("shots") / (ShotList[ShotIndex].Name + TEXT(".png")), false, false);
+			FScreenshotRequest::RequestScreenshot(Folder() / TEXT("shots") / (ShotPrefix + ShotList[ShotIndex].Name + TEXT(".png")), false, false);
 			bShotTaken = true;
 			ShotTimer = 0.f;
 			return;
@@ -1415,7 +1639,7 @@ void ANRPawn::TickShots(float DeltaSeconds)
 	{
 		if (Sim->E[0].S > Marks[ShotIndex])
 		{
-			FScreenshotRequest::RequestScreenshot(Folder() / TEXT("shots") / FString::Printf(TEXT("run_%d.png"), ShotIndex), false, false);
+			FScreenshotRequest::RequestScreenshot(Folder() / TEXT("shots") / (ShotPrefix + FString::Printf(TEXT("run_%d.png"), ShotIndex)), false, false);
 			++ShotIndex;
 			ShotTimer = 0.f;
 		}

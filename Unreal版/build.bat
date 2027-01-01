@@ -55,6 +55,8 @@ if not exist "%OUT%\shots" mkdir "%OUT%\shots"
 del /q "%OUT%\shots\*" 2>nul
 "%ED%" "%PRJ%" /Game/Race/Maps/Race -game -NRShots -RenderOffscreen -windowed -ResX=1920 -ResY=1080 -unattended -nopause -nosplash -log -abslog="%OUT%\shots.log" >nul 2>&1
 echo %ERRORLEVEL%>"%OUT%\exit_shots.txt"
+echo         晚上下雨再拍一輪
+"%ED%" "%PRJ%" /Game/Race/Maps/Race -game -NRShots -NRTod=2 -NRRain -RenderOffscreen -windowed -ResX=1920 -ResY=1080 -unattended -nopause -nosplash -log -abslog="%OUT%\shots2.log" >nul 2>&1
 echo PERF>"%OUT%\status.txt"
 echo   [5/5] 測流暢度
 "%ED%" "%PRJ%" /Game/Race/Maps/Race -game -NRBot -NRPerf -RenderOffscreen -windowed -ResX=1920 -ResY=1080 -unattended -nopause -nosplash -log -abslog="%OUT%\perf.log" >nul 2>&1
